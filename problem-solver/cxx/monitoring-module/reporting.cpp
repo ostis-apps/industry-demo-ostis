@@ -204,97 +204,91 @@ ScAddr faultClass(Graph const & g, ScAddr incident)
   return matches.size() == 1 ? *matches.begin() : ScAddr::Empty;
 }
 
-// Reports in memory are the source of truth. Re-delivery and repeated clicks cannot increase a total.
-ScAddr statisticsGraph(Graph const & g, ScAddr report)
+std::string formatMinutes(Number minutes)
 {
-  if (!contains(g, reports, report))
-    return {};
-  auto incident = g.one(report, "rrel_mon_incident");
-  if (!incident.IsValid())
-    return {};
-  auto device = g.one(incident, "rrel_mon_location");
-  auto cls = faultClass(g, incident);
-  if (!device.IsValid() || !cls.IsValid())
-    return {};
+  if (!minutes || !std::isfinite(*minutes))
+    return "не определено";
 
+  char buffer[64];
+  auto end = std::to_chars(buffer, buffer + sizeof(buffer), *minutes, std::chars_format::general, 12);
+  std::string value(buffer, end.ptr);
+  if (std::trunc(*minutes) != *minutes)
+    return value + " минуты";
+  int lastTwo = static_cast<int>(std::fmod(*minutes, 100));
+  if (lastTwo >= 11 && lastTwo <= 14)
+    return value + " минут";
+  if (lastTwo % 10 == 1)
+    return value + " минута";
+  if (lastTwo % 10 >= 2 && lastTwo % 10 <= 4)
+    return value + " минуты";
+  return value + " минут";
+}
+
+// Recount distinct reported incidents for this equipment and fault, even on repeated delivery.
+ScAddr refreshStatistics(Graph const & g, ScAddr device, ScAddr fault)
+{
   size_t count = 0;
-  Number total = 0.;
-  for (auto item : sources(g, device, "rrel_mon_location"))
+  Number minutes = 0.;
+  for (auto incident : sources(g, device, "rrel_mon_location"))
   {
-    if (faultClass(g, item) != cls || !reportOf(g, item).IsValid())
+    if (faultClass(g, incident) != fault || !reportOf(g, incident).IsValid())
       continue;
     ++count;
-    auto start = g.value(item, "rrel_mon_incident_start"), end = g.value(item, "rrel_mon_incident_end");
+    auto start = g.value(incident, "rrel_mon_incident_start");
+    auto end = g.value(incident, "rrel_mon_incident_end");
     if (!start || !end || *end < *start)
-      total.reset();
-    else if (total)
-      *total += *end - *start;
+      minutes.reset();
+    else if (minutes)
+      *minutes += *end - *start;
   }
-  std::string duration = "не определено";
-  if (total && std::isfinite(*total))
+
+  auto writeTotals = [&](ScAddr countLink, ScAddr durationLink)
   {
-    char buffer[64];
-    auto end = std::to_chars(buffer, buffer + sizeof(buffer), *total, std::chars_format::general, 12);
-    duration.assign(buffer, end.ptr);
-    if (std::trunc(*total) != *total)
-      duration += " минуты";
-    else
-    {
-      int lastTwo = static_cast<int>(std::fmod(*total, 100));
-      int last = lastTwo % 10;
-      if (lastTwo >= 11 && lastTwo <= 14)
-        duration += " минут";
-      else if (last == 1)
-        duration += " минута";
-      else if (last >= 2 && last <= 4)
-        duration += " минуты";
-      else
-        duration += " минут";
-    }
-  }
+    g.ctx.SetLinkContent(countLink, std::to_string(count));
+    g.ctx.SetLinkContent(durationLink, formatMinutes(minutes));
+  };
   for (auto record : g.all(device, "rrel_mon_failure_statistics"))
   {
-    if (g.one(record, "rrel_mon_fault_class") != cls)
+    if (g.one(record, "rrel_mon_fault_class") != fault)
       continue;
-    auto countLink = g.one(record, "rrel_mon_case_count"), durationLink = g.one(record, "rrel_mon_total_duration");
+    auto countLink = g.one(record, "rrel_mon_case_count");
+    auto durationLink = g.one(record, "rrel_mon_total_duration");
     auto view = g.one(record, "rrel_mon_report_graph");
     if (!countLink.IsValid() || !durationLink.IsValid() || !view.IsValid())
       return {};
-    g.ctx.SetLinkContent(durationLink, duration);
-    g.ctx.SetLinkContent(countLink, std::to_string(count));
+    writeTotals(countLink, durationLink);
     return view;
   }
-  auto record = g.ctx.GenerateNode(ScType::ConstNode);
+
+  auto record = g.ctx.GenerateSet();
   auto view = g.ctx.GenerateStructure();
-  auto countValue = g.ctx.GenerateLink(), durationLink = g.ctx.GenerateLink();
-  g.ctx.SetLinkContent(countValue, std::to_string(count));
-  g.ctx.SetLinkContent(durationLink, duration);
-  g.field(view, record, "rrel_mon_fault_class", cls);
-  g.field(view, record, "rrel_mon_case_count", countValue);
+  auto countLink = g.ctx.GenerateLink();
+  auto durationLink = g.ctx.GenerateLink();
+  writeTotals(countLink, durationLink);
+  g.field(view, record, "rrel_mon_fault_class", fault);
+  g.field(view, record, "rrel_mon_case_count", countLink);
   g.field(view, record, "rrel_mon_total_duration", durationLink);
-  auto arc = g.ctx.GenerateConnector(ScType::ConstPermPosArc, record, view);
-  g.ctx.GenerateConnector(ScType::ConstPermPosArc, g.key("rrel_mon_report_graph"), arc);
+  record.Append(view, g.key("rrel_mon_report_graph"));
   g.field(view, device, "rrel_mon_failure_statistics", record);
   return view;
 }
 
-class StatisticsUpdateAgent : public ScAgent<Event>
+ScResult openFailureStatistics(Graph const & g, ScAction & action, ScAddr input)
 {
-public:
-  ScAddr GetActionClass() const override
-  {
-    return updateStats;
-  }
+  std::lock_guard<std::mutex> lock(reportingMutex);
+  if (!input.IsValid())
+    return finish(g, action, {});
+  auto report = contains(g, reports, input) ? input : reportOf(g, input);
+  auto incident = g.one(report, "rrel_mon_incident");
+  auto device = g.one(incident, "rrel_mon_location");
+  if (!device.IsValid())
+    return finish(g, action, {});
+  auto fault = faultClass(g, incident);
+  return finish(g, action, fault.IsValid() ? refreshStatistics(g, device, fault) : ScAddr::Empty);
+}
 
-  ScResult DoProgram(Event const & event, ScAction & action) override
-  {
-    std::lock_guard<std::mutex> lock(reportingMutex);
-    Graph g(m_context);
-    return finish(g, action, statisticsGraph(g, event.GetOtherElement()));
-  }
-};
-
-class ShowFailureStatisticsCommand : public ScActionInitiatedAgent
+// C2: the menu accepts either an incident or its published report.
+class FailureStatisticsAgent : public ScActionInitiatedAgent
 {
 public:
   ScAddr GetActionClass() const override
@@ -304,13 +298,21 @@ public:
 
   ScResult DoProgram(ScAction & action) override
   {
-    std::lock_guard<std::mutex> lock(reportingMutex);
-    Graph g(m_context);
-    auto input = action.GetArgument(1);
-    ScAddr view;
-    if (input.IsValid())
-      view = statisticsGraph(g, contains(g, reports, input) ? input : reportOf(g, input));
-    return finish(g, action, view);
+    return openFailureStatistics(Graph(m_context), action, action.GetArgument(1));
+  }
+};
+
+class ReportPublishedAgent : public ScAgent<Event>
+{
+public:
+  ScAddr GetActionClass() const override
+  {
+    return updateStats;
+  }
+
+  ScResult DoProgram(Event const & event, ScAction & action) override
+  {
+    return openFailureStatistics(Graph(m_context), action, event.GetOtherElement());
   }
 };
 }  // namespace
@@ -335,13 +337,16 @@ void registerReportingAgents(ScModule & module)
       auto report = published->Get(2);
       auto incident = g.one(report, "rrel_mon_incident");
       auto device = g.one(incident, "rrel_mon_location");
-      if (device.IsValid() && refreshed.emplace(device.Hash(), faultClass(g, incident).Hash()).second)
-        statisticsGraph(g, report);
+      if (!device.IsValid())
+        continue;
+      auto fault = faultClass(g, incident);
+      if (fault.IsValid() && refreshed.emplace(device.Hash(), fault.Hash()).second)
+        refreshStatistics(g, device, fault);
     }
   }
   module.Agent<ReportClosedIncidentAgent>(resolved, escalated)
-      ->Agent<StatisticsUpdateAgent>(reports)
+      ->Agent<ReportPublishedAgent>(reports)
       ->Agent<IncidentReportAgent>()
-      ->Agent<ShowFailureStatisticsCommand>();
+      ->Agent<FailureStatisticsAgent>();
 }
 }  // namespace monitoring
