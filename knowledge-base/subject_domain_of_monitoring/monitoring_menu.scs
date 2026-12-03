@@ -8,7 +8,9 @@ ui_menu_mon_analysis
     ui_menu_mon_wear;
     ui_menu_mon_context;
     ui_menu_mon_classify;
-    ui_menu_mon_assess
+    ui_menu_mon_assess;
+    ui_menu_mon_report;
+    ui_menu_mon_statistics
 };;
 
 ui_menu_mon_validation
@@ -106,3 +108,29 @@ ui_menu_mon_assess
     ._request _<- action;;
 *];
 => ui_nrel_command_lang_template: [Оценить состояние объекта — $ui_arg_1] (* <- lang_ru;; *);;
+
+ui_menu_mon_report
+<- ui_user_command_class_atom;
+=> nrel_main_idtf: [Открыть отчет об инциденте] (* <- lang_ru;; *);
+<- ui_user_command_class_view_kb;
+<- ui_one_argument_command_class;
+=> ui_nrel_command_template: [*
+    action_mon_show_incident_report _-> ._request (*
+            _-> rrel_1:: ui_arg_1;;
+        *);;
+    ._request _<- action;;
+*];
+=> ui_nrel_command_lang_template: [Открыть отчет об инциденте — $ui_arg_1] (* <- lang_ru;; *);;
+
+ui_menu_mon_statistics
+<- ui_user_command_class_atom;
+=> nrel_main_idtf: [Открыть статистику отказов] (* <- lang_ru;; *);
+<- ui_user_command_class_view_kb;
+<- ui_one_argument_command_class;
+=> ui_nrel_command_template: [*
+    action_mon_show_failure_statistics _-> ._request (*
+            _-> rrel_1:: ui_arg_1;;
+        *);;
+    ._request _<- action;;
+*];
+=> ui_nrel_command_lang_template: [Открыть статистику отказов — $ui_arg_1] (* <- lang_ru;; *);;

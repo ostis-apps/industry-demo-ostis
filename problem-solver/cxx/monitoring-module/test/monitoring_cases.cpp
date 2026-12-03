@@ -7,6 +7,8 @@
 #include <fstream>
 #include <future>
 #include <cmath>
+#include <thread>
+#include <chrono>
 #include <iostream>
 #include <stdexcept>
 
@@ -132,6 +134,147 @@ public:
     require(none.Has(key("mon_insufficient")), "no relevant data");
   }
 
+  void reporting()
+  {
+    auto tank = key("mon_report_case_tank");
+    auto resolved = key("mon_report_case_resolved");
+    auto personnel = key("mon_report_case_personnel");
+    auto role = [&](ScAddr src, std::string name)
+    {
+      ScAddrVector v;
+      auto it = ctx.CreateIterator5(
+          src, ScType::ConstPermPosArc, ScType::Unknown, ScType::ConstPermPosArc, key("rrel_mon_" + name));
+      while (it->Next())
+        v.push_back(it->Get(2));
+      return v;
+    };
+    auto statsReady = [&]()
+    {
+      auto records = role(tank, "failure_statistics");
+      if (records.size() != 1)
+        return false;
+      auto counts = role(records.front(), "case_count"), durations = role(records.front(), "total_duration");
+      std::string n, d;
+      return counts.size() == 1 && durations.size() == 1 && ctx.GetLinkContent(counts.front(), n)
+             && ctx.GetLinkContent(durations.front(), d) && n == "4" && d == "37 минут";
+    };
+    // Only the terminal membership arcs have been published. No UI command has run yet.
+    for (int i = 0; i < 500 && !statsReady(); ++i)
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    require(statsReady(), "automatic C1 -> C2: expected 4 cases and 37 minutes");
+    auto report = [&](ScAddr incident)
+    {
+      auto it = ctx.CreateIterator5(
+          ScType::ConstNode, ScType::ConstPermPosArc, incident, ScType::ConstPermPosArc, key("rrel_mon_incident"));
+      ScAddrVector found;
+      while (it->Next())
+        if (ctx.CheckConnector(key("mon_incident_report"), it->Get(0), ScType::ConstPermPosArc))
+          found.push_back(it->Get(0));
+      require(found.size() == 1, "report count");
+      return found.front();
+    };
+    auto item = report(resolved);
+    auto view = run("action_mon_show_incident_report", resolved);
+    auto expectFields = [&](ScStructure & graph, ScAddr src, std::string name, ScAddr target)
+    {
+      auto it =
+          ctx.CreateIterator5(src, ScType::ConstPermPosArc, target, ScType::ConstPermPosArc, key("rrel_mon_" + name));
+      require(it->Next(), "missing " + name);
+      for (size_t i = 0; i < 5; ++i)
+        require(graph.Has(it->Get(i)), "incomplete " + name);
+    };
+    auto member = ctx.CreateIterator3(key("mon_incident_report"), ScType::ConstPermPosArc, item);
+    require(
+        member->Next() && view.Has(member->Get(0)) && view.Has(member->Get(1)) && view.Has(item),
+        "report membership triple");
+    expectFields(view, item, "incident", resolved);
+    expectFields(view, item, "incident_cause", key("mon_supply"));
+    expectFields(view, item, "applied_solution", key("training_stop_pump"));
+    expectFields(view, item, "applied_solution", key("training_connect_reserve_tank"));
+    expectFields(view, item, "outcome", key("mon_outcome_resolved"));
+    auto protocol = role(item, "chronology").at(0);
+    expectFields(view, item, "chronology", protocol);
+    auto first = ctx.CreateIterator5(
+        protocol, ScType::ConstPermPosArc, ScType::Unknown, ScType::ConstPermPosArc, ScKeynodes::rrel_1);
+    require(first->Next(), "first chronological entry");
+    expectFields(view, first->Get(2), "sign", key("mon_low"));
+    auto previous = first->Get(1);
+    for (auto id : {"mon_supply", "mon_report_step_stop", "mon_report_step_reserve", "mon_outcome_resolved"})
+    {
+      auto next = ctx.CreateIterator5(
+          previous,
+          ScType::ConstCommonArc,
+          ScType::ConstPermPosArc,
+          ScType::ConstPermPosArc,
+          ScKeynodes::nrel_basic_sequence);
+      require(
+          next->Next() && view.Has(next->Get(1)) && ctx.GetArcTargetElement(next->Get(2)) == key(id),
+          "incorrect chronology");
+      previous = next->Get(2);
+    }
+    auto escalated = run("action_mon_show_incident_report", personnel);
+    expectFields(escalated, report(personnel), "outcome", key("mon_outcome_personnel"));
+    require(role(report(personnel), "applied_solution").empty(), "invented solution");
+    auto snapshot = run("action_mon_show_failure_statistics", item);
+    auto record = role(tank, "failure_statistics").at(0);
+    expectFields(snapshot, tank, "failure_statistics", record);
+    expectFields(snapshot, record, "fault_class", key("mon_fault_low_level"));
+    for (auto name : {"case_count", "total_duration"})
+      expectFields(snapshot, record, name, role(record, name).at(0));
+    ctx.GenerateConnector(ScType::ConstPermPosArc, key("mon_resolved_incident"), resolved);
+    require(run("action_mon_show_incident_report", resolved) == view && report(resolved) == item, "duplicate report");
+    require(run("action_mon_show_failure_statistics", personnel) == snapshot && statsReady(), "double counting");
+    auto failed = run("action_mon_show_incident_report", key("mon_report_case_open"), {}, false);
+    require(failed.Has(key("mon_insufficient")), "open incident produced a report");
+    // C2 also consumes published reports from other agents and separates equipment and fault classes.
+    SCsHelper loader(ctx, std::make_shared<DummyFileInterface>());
+    require(
+        loader.GenerateBySCsText(R"(
+      .other_tank_incident <- mon_fault_low_level; -> rrel_mon_location: test_other_tank;
+          -> rrel_mon_incident_start: [2]; -> rrel_mon_incident_end: [5];;
+      test_external_report -> rrel_mon_incident: .other_tank_incident;;
+      mon_incident_report -> test_external_report;;
+      .missing_time <- mon_fault_overflow; -> rrel_mon_location: mon_report_case_tank;;
+      test_undated_report -> rrel_mon_incident: .missing_time;;
+      mon_incident_report -> test_undated_report;;
+    )"),
+        "external reports");
+    require(
+        loader.GenerateBySCsText(R"(
+        test_monitoring_context -> rrel_mon_object: mon_report_case_tank;
+            -> rrel_mon_sensor: mon_channel_forecast; -> rrel_mon_module: mon_module_worn;
+            -> rrel_mon_window: [10]; -> rrel_mon_horizon: [15];;
+    )"),
+        "statistics input");
+    for (auto method : {"mon_prediction_method", "mon_wear_method"})
+    {
+      auto assessment = ctx.GenerateAction(key("action_mon_assess_object"));
+      assessment.SetArgument(1, key("test_monitoring_context")).SetArgument(2, key(method));
+      require(assessment.InitiateAndWait(5000) && assessment.IsFinishedSuccessfully(), method);
+      auto records = role(assessment, "failure_statistics");
+      require(
+          std::find(records.begin(), records.end(), record) != records.end(),
+          "missing equipment statistics in analysis context");
+    }
+    auto other = run("action_mon_show_failure_statistics", key("test_external_report"));
+    auto otherRecord = role(key("test_other_tank"), "failure_statistics").at(0);
+    expectFields(other, otherRecord, "fault_class", key("mon_fault_low_level"));
+    std::string value;
+    require(
+        ctx.GetLinkContent(role(otherRecord, "total_duration").at(0), value) && value == "3 минуты",
+        "equipment isolation");
+    auto undated = run("action_mon_show_failure_statistics", key("test_undated_report"));
+    auto records = role(tank, "failure_statistics");
+    require(records.size() == 2, "fault class isolation");
+    auto overflow = records.front() == record ? records.back() : records.front();
+    expectFields(undated, overflow, "fault_class", key("mon_fault_overflow"));
+    require(
+        ctx.GetLinkContent(role(overflow, "total_duration").at(0), value) && value == "не определено",
+        "invented duration");
+    require(ctx.GetLinkContent(role(record, "case_count").at(0), value) && value == "4", "mixed totals");
+    std::cout << "PASS C1/C2: both events, chronology, 4 cases / 37 min, repeated delivery, open incident\n";
+  }
+
   void classification()
   {
     for (auto const & [id, diagnosis] :
@@ -233,12 +376,18 @@ int main(int argc, char ** argv)
     Cases test;
     SCsHelper loader(test.ctx, std::make_shared<DummyFileInterface>());
     for (auto name :
-         {"monitoring_concepts.scs", "classification_rules.scs", "monitoring_cases.scs", "monitoring_menu.scs"})
+         {"monitoring_concepts.scs",
+          "classification_rules.scs",
+          "monitoring_cases.scs",
+          "reporting_concepts.scs",
+          "monitoring_menu.scs",
+          "reporting_cases.scs"})
     {
       std::ifstream file(fs::path(argv[1]) / name);
       std::string source((std::istreambuf_iterator<char>(file)), {});
       require(!source.empty() && loader.GenerateBySCsText(source), name);
     }
+    test.reporting();
     test.assessment();
     test.classification();
   }

@@ -1,4 +1,4 @@
-add_library(monitoring-module SHARED agents.cpp assessment.cpp classification.cpp graph.cpp)
+add_library(monitoring-module SHARED agents.cpp assessment.cpp classification.cpp graph.cpp reporting.cpp)
 target_link_libraries(monitoring-module PRIVATE sc-machine::sc-memory)
 set_target_properties(monitoring-module PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/extensions")
 

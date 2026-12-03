@@ -1,4 +1,5 @@
 #include "graph.hpp"
+#include "reporting.hpp"
 #include <sc-memory/sc_module.hpp>
 #include <mutex>
 
@@ -27,6 +28,26 @@ void attach(Graph const & g, ScAddr src, std::string const & role, ScAddr value)
 {
   auto arc = g.ctx.GenerateConnector(ScType::ConstPermPosArc, src, value);
   g.ctx.GenerateConnector(ScType::ConstPermPosArc, g.key(role), arc);
+}
+
+void includeFailureStatistics(Graph const & g, ScAddr snapshot, ScAddr action)
+{
+  auto role = g.ctx.SearchElementBySystemIdentifier("rrel_mon_failure_statistics");
+  if (!role.IsValid())
+    return;
+  auto equipment = g.all(snapshot, "rrel_mon_object");
+  for (auto channel : g.all(snapshot, "rrel_mon_module"))
+  {
+    auto device = g.one(channel, "rrel_mon_device");
+    equipment.push_back(device.IsValid() ? device : channel);
+  }
+  for (auto device : equipment)
+    for (auto record : g.all(device, "rrel_mon_failure_statistics"))
+    {
+      auto existing = g.ctx.CreateIterator5(action, ScType::ConstPermPosArc, record, ScType::ConstPermPosArc, role);
+      if (!existing->Next())
+        attach(g, action, "rrel_mon_failure_statistics", record);
+    }
 }
 }  // namespace
 
@@ -66,6 +87,9 @@ public:
     std::lock_guard<std::mutex> lock(publishMutex);
     if (action.IsFinished())
       return ScActionInitiatedAgent::DoProgram(action);
+    if constexpr (analyses[Index] == predict || analyses[Index] == wear)
+      if (!part.IsEmpty())
+        includeFailureStatistics(g, snapshot, action);
     if (filter.IsValid())
     {
       if (part.IsEmpty())
@@ -228,6 +252,10 @@ public:
 
 class MonitoringModule : public ScModule
 {
+  void Initialize(ScMemoryContext *) override
+  {
+    registerReportingAgents(*this);
+  }
 };
 
 SC_MODULE_REGISTER(MonitoringModule)

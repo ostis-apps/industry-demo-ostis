@@ -1,0 +1,93 @@
+mon_resolved_incident
+<- sc_node_class;
+=> nrel_main_idtf: [устраненная ситуация] (* <- lang_ru;; *);;
+
+mon_incident_for_personnel
+<- sc_node_class;
+=> nrel_main_idtf: [ситуация, требующая вмешательства персонала] (* <- lang_ru;; *);;
+
+mon_incident_report
+<- sc_node_class;
+=> nrel_main_idtf: [отчет об инциденте] (* <- lang_ru;; *);;
+
+rrel_mon_incident
+<- sc_node_role_relation;
+=> nrel_main_idtf: [инцидент′] (* <- lang_ru;; *);;
+
+rrel_mon_applied_solution
+<- sc_node_role_relation;
+=> nrel_main_idtf: [примененное решение′] (* <- lang_ru;; *);;
+
+rrel_mon_execution
+<- sc_node_role_relation;
+=> nrel_main_idtf: [выполненное действие′] (* <- lang_ru;; *);;
+
+rrel_mon_sign
+<- sc_node_role_relation;
+=> nrel_main_idtf: [признак инцидента′] (* <- lang_ru;; *);;
+
+rrel_mon_chronology
+<- sc_node_role_relation;
+=> nrel_main_idtf: [хронология′] (* <- lang_ru;; *);;
+
+rrel_mon_outcome
+<- sc_node_role_relation;
+=> nrel_main_idtf: [итог′] (* <- lang_ru;; *);;
+
+rrel_mon_report_graph
+<- sc_node_role_relation;
+=> nrel_main_idtf: [структура результата отчетности′] (* <- lang_ru;; *);;
+
+rrel_mon_incident_start
+<- sc_node_role_relation;
+=> nrel_main_idtf: [начало инцидента, мин′] (* <- lang_ru;; *);;
+
+rrel_mon_incident_end
+<- sc_node_role_relation;
+=> nrel_main_idtf: [окончание инцидента, мин′] (* <- lang_ru;; *);;
+
+rrel_mon_failure_statistics
+<- sc_node_role_relation;
+=> nrel_main_idtf: [статистика отказов′] (* <- lang_ru;; *);;
+
+rrel_mon_fault_class
+<- sc_node_role_relation;
+=> nrel_main_idtf: [класс ситуации′] (* <- lang_ru;; *);;
+
+rrel_mon_case_count
+<- sc_node_role_relation;
+=> nrel_main_idtf: [число случаев′] (* <- lang_ru;; *);;
+
+rrel_mon_total_duration
+<- sc_node_role_relation;
+=> nrel_main_idtf: [суммарная длительность, мин′] (* <- lang_ru;; *);;
+
+mon_outcome_resolved
+=> nrel_main_idtf: [устранено] (* <- lang_ru;; *);;
+
+mon_outcome_personnel
+=> nrel_main_idtf: [передано персоналу] (* <- lang_ru;; *);;
+
+action_mon_incident_report
+<- sc_node_class;
+=> nrel_main_idtf: [составить отчет об инциденте] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+action_mon_statistics_update
+<- sc_node_class;
+=> nrel_main_idtf: [обновить статистику отказов] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+action_mon_show_incident_report
+<- sc_node_class;
+=> nrel_main_idtf: [открыть отчет об инциденте] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+action_mon_show_failure_statistics
+<- sc_node_class;
+=> nrel_main_idtf: [открыть статистику отказов] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+rrel_mon_incident_cause
+<- sc_node_role_relation;
+=> nrel_main_idtf: [причина′] (* <- lang_ru;; *);;

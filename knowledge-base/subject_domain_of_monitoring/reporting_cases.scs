@@ -1,0 +1,57 @@
+// Final memberships are published after all incident facts and execution records.
+mon_report_case_tank
+=> nrel_main_idtf: [Отчетность: учебная емкость №1] (* <- lang_ru;; *);;
+
+mon_report_case_resolved
+=> nrel_main_idtf: [Отчетность: низкий уровень устранен] (* <- lang_ru;; *);
+<- mon_fault_low_level;
+-> rrel_mon_location: mon_report_case_tank;
+-> rrel_mon_likely_cause: mon_supply;
+-> rrel_mon_sign: mon_low;
+-> rrel_mon_incident_start: [10]; -> rrel_mon_incident_end: [22];
+-> rrel_mon_execution: mon_report_step_reserve;
+-> rrel_mon_execution: mon_report_step_stop;;
+
+mon_report_step_stop
+=> nrel_main_idtf: [Остановка насоса в ходе инцидента] (* <- lang_ru;; *);
+-> rrel_mon_time: [13];
+-> rrel_mon_applied_solution: training_stop_pump;;
+
+mon_report_step_reserve
+=> nrel_main_idtf: [Подключение резервной емкости в ходе инцидента] (* <- lang_ru;; *);
+-> rrel_mon_time: [17];
+-> rrel_mon_applied_solution: training_connect_reserve_tank;;
+
+mon_report_case_personnel
+=> nrel_main_idtf: [Отчетность: низкий уровень передан персоналу] (* <- lang_ru;; *);
+<- mon_fault_low_level;
+-> rrel_mon_location: mon_report_case_tank;
+-> rrel_mon_likely_cause: mon_supply;
+-> rrel_mon_sign: mon_low;
+-> rrel_mon_incident_start: [30]; -> rrel_mon_incident_end: [38];;
+
+mon_report_case_open
+=> nrel_main_idtf: [Отчетность: открытый инцидент] (* <- lang_ru;; *);
+<- mon_fault_low_level;
+-> rrel_mon_location: mon_report_case_tank;;
+
+mon_report_case_third
+=> nrel_main_idtf: [Отчетность: повторный отказ с 70-й минуты] (* <- lang_ru;; *);
+<- mon_fault_low_level;
+-> rrel_mon_location: mon_report_case_tank;
+-> rrel_mon_likely_cause: mon_supply;
+-> rrel_mon_sign: mon_low;
+-> rrel_mon_incident_start: [70]; -> rrel_mon_incident_end: [79];;
+
+mon_report_case_second
+=> nrel_main_idtf: [Отчетность: повторный отказ с 50-й минуты] (* <- lang_ru;; *);
+<- mon_fault_low_level;
+-> rrel_mon_location: mon_report_case_tank;
+-> rrel_mon_likely_cause: mon_supply;
+-> rrel_mon_sign: mon_low;
+-> rrel_mon_incident_start: [50]; -> rrel_mon_incident_end: [58];;
+
+mon_resolved_incident -> mon_report_case_resolved;;
+mon_incident_for_personnel -> mon_report_case_personnel;;
+mon_resolved_incident -> mon_report_case_second;;
+mon_resolved_incident -> mon_report_case_third;;
