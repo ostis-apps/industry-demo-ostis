@@ -44,91 +44,150 @@ ScAddr reportOf(Graph const & g, ScAddr incident)
   return {};
 }
 
-// nrel_basic_sequence connects membership arcs, so even repeated actions retain their positions.
-void appendStep(Graph const & g, ScStructure & view, ScAddr protocol, ScAddr & previous, ScAddr step)
+ScResult finish(Graph const & g, ScAction & action, ScAddr view)
 {
-  auto member = g.ctx.GenerateConnector(ScType::ConstPermPosArc, protocol, step);
-  view << protocol << member << step;
-  if (previous.IsValid())
+  if (view.IsValid())
   {
-    auto next = g.ctx.GenerateConnector(ScType::ConstCommonArc, previous, member);
-    auto label = g.ctx.GenerateConnector(ScType::ConstPermPosArc, ScKeynodes::nrel_basic_sequence, next);
-    view << next << label << ScKeynodes::nrel_basic_sequence;
+    action.SetResult(view);
+    return action.FinishSuccessfully();
   }
-  else
+  auto failure = g.ctx.GenerateStructure();
+  g.field(failure, action, "rrel_mon_failure_reason", g.key("mon_insufficient"));
+  action.SetResult(failure);
+  return action.FinishUnsuccessfully();
+}
+
+// The first entry is marked rrel_1. Each next link connects two membership arcs.
+void writeChronology(Graph const & g, ScStructure & result, ScAddr protocol, ScAddrVector const & entries)
+{
+  ScAddr previous;
+  for (auto entry : entries)
   {
-    auto first = g.ctx.GenerateConnector(ScType::ConstPermPosArc, ScKeynodes::rrel_1, member);
-    view << first << ScKeynodes::rrel_1;
+    auto member = g.ctx.GenerateConnector(ScType::ConstPermPosArc, protocol, entry);
+    result << protocol << member << entry;
+    if (previous.IsValid())
+    {
+      auto next = g.ctx.GenerateConnector(ScType::ConstCommonArc, previous, member);
+      g.member(result, ScKeynodes::nrel_basic_sequence, next);
+    }
+    else
+      g.member(result, ScKeynodes::rrel_1, member);
+    previous = member;
   }
-  previous = member;
+}
+
+// Include the original labelled arcs so an execution can be inspected in sc-web.
+void includeExecutionFields(Graph const & g, ScStructure & result, ScAddr step)
+{
+  for (auto role : {"rrel_mon_time", "rrel_mon_applied_solution"})
+  {
+    auto fields =
+        g.ctx.CreateIterator5(step, ScType::ConstPermPosArc, ScType::Unknown, ScType::ConstPermPosArc, g.key(role));
+    while (fields->Next())
+      for (auto element : fields->Get())
+        result << element;
+  }
 }
 
 ScAddr reportGraph(Graph const & g, ScAddr incident)
 {
+  if (!incident.IsValid())
+    return {};
   auto existing = reportOf(g, incident);
   if (existing.IsValid())
     return g.one(existing, "rrel_mon_report_graph");
-  bool done = contains(g, resolved, incident), handedOff = contains(g, escalated, incident);
-  if (done == handedOff)
+
+  bool done = contains(g, resolved, incident);
+  if (done == contains(g, escalated, incident))
     return {};
 
-  // Execution records belong to this incident. Each records an applied option and its time in minutes.
-  std::map<double, ScAddr> executions;
+  std::map<double, ScAddr> stepsByTime;
+  ScAddrSet solutions;
   for (auto step : g.all(incident, "rrel_mon_execution"))
   {
     auto time = g.value(step, "rrel_mon_time");
-    if (!time || !g.one(step, "rrel_mon_applied_solution").IsValid() || !executions.emplace(*time, step).second)
+    auto solution = g.one(step, "rrel_mon_applied_solution");
+    if (!solution.IsValid() || !time || !stepsByTime.emplace(*time, step).second)
       return {};
+    solutions.insert(solution);
   }
-  auto report = g.ctx.GenerateStructure();
-  auto view = g.ctx.GenerateStructure();
-  auto protocol = g.ctx.GenerateStructure();
-  auto outcome = g.key(done ? "mon_outcome_resolved" : "mon_outcome_personnel");
-  g.field(view, report, "rrel_mon_incident", incident);
-  g.field(view, report, "rrel_mon_chronology", protocol);
-  g.field(view, report, "rrel_mon_outcome", outcome);
-  ScAddr previous;
-  auto signs = g.all(incident, "rrel_mon_sign");
-  if (signs.empty())
-    signs = g.all(incident, "rrel_mon_source_observation");
-  // Signs describe the same initial observation; keep them together without imposing an order.
-  if (!signs.empty())
-  {
-    auto observation = g.ctx.GenerateStructure();
-    for (auto sign : signs)
-      g.field(view, observation, "rrel_mon_sign", sign);
-    appendStep(g, view, protocol, previous, observation);
-  }
+
   auto cause = g.one(incident, "rrel_mon_incident_cause");
   if (!cause.IsValid())
     cause = g.one(incident, "rrel_mon_likely_cause");
   if (!cause.IsValid())
     cause = g.key("mon_unknown");
-  g.field(view, report, "rrel_mon_incident_cause", cause);
-  appendStep(g, view, protocol, previous, cause);
-  ScAddrSet options;
-  for (auto const & [time, step] : executions)
+  auto outcome = g.key(done ? "mon_outcome_resolved" : "mon_outcome_personnel");
+
+  auto report = g.ctx.GenerateStructure();
+  auto result = g.ctx.GenerateStructure();
+  auto protocol = g.ctx.GenerateStructure();
+  g.field(result, report, "rrel_mon_incident", incident);
+  g.field(result, report, "rrel_mon_incident_cause", cause);
+  g.field(result, report, "rrel_mon_chronology", protocol);
+  g.field(result, report, "rrel_mon_outcome", outcome);
+  for (auto solution : solutions)
+    g.field(result, report, "rrel_mon_applied_solution", solution);
+
+  ScAddrVector entries;
+  auto signs = g.all(incident, "rrel_mon_sign");
+  if (signs.empty())
+    signs = g.all(incident, "rrel_mon_source_observation");
+  if (!signs.empty())
   {
-    auto option = g.one(step, "rrel_mon_applied_solution");
-    if (options.insert(option).second)
-      g.field(view, report, "rrel_mon_applied_solution", option);
-    appendStep(g, view, protocol, previous, step);
-    for (auto role : {"rrel_mon_applied_solution", "rrel_mon_time"})
-    {
-      auto fields =
-          g.ctx.CreateIterator5(step, ScType::ConstPermPosArc, ScType::Unknown, ScType::ConstPermPosArc, g.key(role));
-      while (fields->Next())
-        for (size_t i = 0; i < 5; ++i)
-          view << fields->Get(i);
-    }
+    auto observation = g.ctx.GenerateStructure();
+    for (auto sign : signs)
+      g.field(result, observation, "rrel_mon_sign", sign);
+    entries.push_back(observation);
   }
-  appendStep(g, view, protocol, previous, outcome);
-  auto arc = g.ctx.GenerateConnector(ScType::ConstPermPosArc, report, view);
-  g.ctx.GenerateConnector(ScType::ConstPermPosArc, g.key("rrel_mon_report_graph"), arc);
-  // Publish last so that C2 can always read a complete report.
-  g.member(view, reports, report);
-  return view;
+  entries.push_back(cause);
+  for (auto const & [time, step] : stepsByTime)
+  {
+    entries.push_back(step);
+    includeExecutionFields(g, result, step);
+  }
+  entries.push_back(outcome);
+  writeChronology(g, result, protocol, entries);
+
+  report.Append(result, g.key("rrel_mon_report_graph"));
+  g.member(result, reports, report);  // C2 receives the event after the report is ready.
+  return result;
 }
+
+ScResult openIncidentReport(Graph const & g, ScAction & action, ScAddr incident)
+{
+  std::lock_guard<std::mutex> lock(reportingMutex);
+  return finish(g, action, reportGraph(g, incident));
+}
+
+// C1: the sc-web command passes the incident as its first argument.
+class IncidentReportAgent : public ScActionInitiatedAgent
+{
+public:
+  ScAddr GetActionClass() const override
+  {
+    return showReport;
+  }
+
+  ScResult DoProgram(ScAction & action) override
+  {
+    return openIncidentReport(Graph(m_context), action, action.GetArgument(1));
+  }
+};
+
+class ReportClosedIncidentAgent : public ScAgent<Event>
+{
+public:
+  ScAddr GetActionClass() const override
+  {
+    return makeReport;
+  }
+
+  ScResult DoProgram(Event const & event, ScAction & action) override
+  {
+    return openIncidentReport(Graph(m_context), action, event.GetOtherElement());
+  }
+};
 
 ScAddr faultClass(Graph const & g, ScAddr incident)
 {
@@ -219,35 +278,6 @@ ScAddr statisticsGraph(Graph const & g, ScAddr report)
   return view;
 }
 
-ScResult finish(Graph const & g, ScAction & action, ScAddr view)
-{
-  if (view.IsValid())
-  {
-    action.SetResult(view);
-    return action.FinishSuccessfully();
-  }
-  auto failure = g.ctx.GenerateStructure();
-  g.field(failure, action, "rrel_mon_failure_reason", g.key("mon_insufficient"));
-  action.SetResult(failure);
-  return action.FinishUnsuccessfully();
-}
-
-class IncidentReportAgent : public ScAgent<Event>
-{
-public:
-  ScAddr GetActionClass() const override
-  {
-    return makeReport;
-  }
-
-  ScResult DoProgram(Event const & event, ScAction & action) override
-  {
-    std::lock_guard<std::mutex> lock(reportingMutex);
-    Graph g(m_context);
-    return finish(g, action, reportGraph(g, event.GetOtherElement()));
-  }
-};
-
 class StatisticsUpdateAgent : public ScAgent<Event>
 {
 public:
@@ -264,13 +294,12 @@ public:
   }
 };
 
-template <bool Statistics>
-class ReportingCommand : public ScActionInitiatedAgent
+class ShowFailureStatisticsCommand : public ScActionInitiatedAgent
 {
 public:
   ScAddr GetActionClass() const override
   {
-    return Statistics ? showStats : showReport;
+    return showStats;
   }
 
   ScResult DoProgram(ScAction & action) override
@@ -280,22 +309,9 @@ public:
     auto input = action.GetArgument(1);
     ScAddr view;
     if (input.IsValid())
-    {
-      if constexpr (Statistics)
-        view = statisticsGraph(g, contains(g, reports, input) ? input : reportOf(g, input));
-      else
-        view = reportGraph(g, input);
-    }
+      view = statisticsGraph(g, contains(g, reports, input) ? input : reportOf(g, input));
     return finish(g, action, view);
   }
-};
-
-class ShowIncidentReportCommand : public ReportingCommand<false>
-{
-};
-
-class ShowFailureStatisticsCommand : public ReportingCommand<true>
-{
 };
 }  // namespace
 
@@ -323,9 +339,9 @@ void registerReportingAgents(ScModule & module)
         statisticsGraph(g, report);
     }
   }
-  module.Agent<IncidentReportAgent>(resolved, escalated)
+  module.Agent<ReportClosedIncidentAgent>(resolved, escalated)
       ->Agent<StatisticsUpdateAgent>(reports)
-      ->Agent<ShowIncidentReportCommand>()
+      ->Agent<IncidentReportAgent>()
       ->Agent<ShowFailureStatisticsCommand>();
 }
 }  // namespace monitoring
