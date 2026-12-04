@@ -1,0 +1,18 @@
+test_concept_incomplete
+<- sc_node_class;
+=> nrel_main_idtf:
+    [тестовое понятие] (* <- lang_ru;; *);
+=> nrel_definition:
+    [определение только на русском] (* <- lang_ru;; *);;
+    
+subject_domain_test_verification
+=> nrel_main_idtf:
+	[Тестовая предметная область]
+	(* <- lang_ru;; *);
+<- subject_domain;
+
+-> rrel_maximum_studied_object_class: 
+	concept_test_dup_a;
+	
+-> rrel_not_maximum_studied_object_class:
+	test_concept_incomplete;;

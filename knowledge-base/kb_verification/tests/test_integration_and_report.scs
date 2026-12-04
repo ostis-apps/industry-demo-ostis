@@ -1,0 +1,96 @@
+section_test_integration
+=> nrel_main_idtf:
+    [Раздел. Комплексный тест верификации]
+    (* <- lang_ru;; *);
+    [Section. Integration Verification Test]
+    (* <- lang_en;; *);
+<- atomic_section;;
+
+section_test_integration = [*
+    subject_domain_integration_test
+    <- subject_domain;
+    => nrel_main_idtf:
+        [Предметная область комплексного теста]
+        (* <- lang_ru;; *);
+        [Subject domain of integration test]
+        (* <- lang_en;; *);
+    -> rrel_maximum_studied_object_class:
+        concept_valid;
+        concept_no_idtf;
+        concept_duplicate_1;
+        concept_duplicate_2;
+        concept_missing_translation;
+        dangling_element;;
+    
+    concept_valid
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [корректный]
+        (* <- lang_ru;; *);
+        [valid]
+        (* <- lang_en;; *);
+    <- subject_domain_integration_test;;
+    
+    concept_no_idtf
+    <- sc_node_class;
+    <- subject_domain_integration_test;;
+    
+    concept_duplicate_1
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [дубль]
+        (* <- lang_ru;; *);
+    <- subject_domain_integration_test;;
+    
+    concept_duplicate_2
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [дубль]
+        (* <- lang_ru;; *);
+    <- subject_domain_integration_test;;
+    
+    concept_missing_translation
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [нет перевода]
+        (* <- lang_ru;; *);
+    <- subject_domain_integration_test;;
+    
+    dangling_element
+    <- sc_node_class;
+    <- subject_domain_integration_test;;
+    
+    wrong_prefix_element
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [неверный префикс]
+        (* <- lang_ru;; *);
+    <- subject_domain_integration_test;;
+    
+    nrel_integration_relation
+    <- sc_node_non_role_relation;
+    => nrel_main_idtf:
+        [интеграционное отношение*]
+        (* <- lang_ru;; *);
+    => nrel_domain:
+        concept_allowed_domain;;
+    
+    concept_allowed_domain
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [допустимая область]
+        (* <- lang_ru;; *);
+    <- subject_domain_integration_test;;
+    
+    concept_violating_domain
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [нарушающая область]
+        (* <- lang_ru;; *);
+    <- subject_domain_integration_test;
+    => nrel_integration_relation:
+    	concept_violating_domain;;
+*];;
+
+section_test_integration
+-> rrel_key_sc_element: subject_domain_integration_test;;

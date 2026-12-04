@@ -1,0 +1,67 @@
+section_test_structure
+=> nrel_main_idtf:
+    [Раздел. Тест проверки соглашений OSTIS]
+    (* <- lang_ru;; *);
+    [Section. Test OSTIS Conventions Check]
+    (* <- lang_en;; *);
+<- atomic_section;;
+
+section_test_structure = [*
+    subject_domain_structure_test
+    <- subject_domain;
+    => nrel_main_idtf:
+        [Предметная область теста структуры]
+        (* <- lang_ru;; *);
+        [Subject domain of structure test]
+        (* <- lang_en;; *);
+    -> rrel_maximum_studied_object_class:
+        concept_valid_structure;
+        concept_missing_main_idtf;
+        concept_dangling;
+        wrong_prefix_concept;
+        rrel_wrong_role;
+        nrel_wrong_non_role;;
+    
+    concept_valid_structure
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [корректное понятие]
+        (* <- lang_ru;; *);
+        [valid concept]
+        (* <- lang_en;; *);
+    <- subject_domain_structure_test;;
+    
+    concept_missing_main_idtf
+    <- sc_node_class;
+    <- subject_domain_structure_test;;
+    
+    concept_dangling
+    <- sc_node_class;
+    <- subject_domain_structure_test;;
+    
+    wrong_prefix_concept
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [неверный префикс]
+        (* <- lang_ru;; *);
+        [wrong prefix]
+        (* <- lang_en;; *);
+    <- subject_domain_structure_test;;
+    
+    rrel_wrong_role
+    <- sc_node_role_relation;
+    => nrel_main_idtf:
+        [неверное ролевое отношение']
+        (* <- lang_ru;; *);
+    <- subject_domain_structure_test;;
+    
+    nrel_wrong_non_role
+    <- sc_node_non_role_relation;
+    => nrel_main_idtf:
+        [неверное неролевое отношение*]
+        (* <- lang_ru;; *);
+    <- subject_domain_structure_test;;
+*];;
+
+section_test_structure
+-> rrel_key_sc_element: subject_domain_structure_test;;

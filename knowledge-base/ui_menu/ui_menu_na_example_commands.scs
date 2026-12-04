@@ -22,5 +22,6 @@ ui_menu_na_example_commands
 	ui_menu_get_classification;
 	ui_menu_get_definition;
 	ui_menu_explain_relation;
-	ui_menu_search_concepts 
+	ui_menu_search_concepts;
+	ui_menu_kb_verification
 };;

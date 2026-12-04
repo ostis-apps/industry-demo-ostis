@@ -1,0 +1,106 @@
+section_test_logic
+=> nrel_main_idtf:
+    [Раздел. Тест поиска логических ошибок]
+    (* <- lang_ru;; *);
+    [Section. Test Logic Errors Search]
+    (* <- lang_en;; *);
+<- atomic_section;;
+
+section_test_logic = [*
+    subject_domain_logic_test
+    <- subject_domain;
+    => nrel_main_idtf:
+        [Предметная область теста логики]
+        (* <- lang_ru;; *);
+        [Subject domain of logic test]
+        (* <- lang_en;; *);
+    -> rrel_maximum_studied_object_class:
+        concept_original;
+        concept_duplicate_normalized;
+        concept_allowed_domain;
+        concept_violating_domain;;
+    
+    concept_base_class
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [базовый класс]
+        (* <- lang_ru;; *);
+        [base class]
+        (* <- lang_en;; *);;
+    
+    concept_original
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [оригинал]
+        (* <- lang_ru;; *);
+        [original]
+        (* <- lang_en;; *);
+    <= nrel_inclusion:
+        concept_base_class;
+    <- subject_domain_logic_test;;
+    
+    concept_duplicate_normalized
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [ОРИГИНАЛ]
+        (* <- lang_ru;; *);
+        [Original]
+        (* <- lang_en;; *);
+    <= nrel_inclusion:
+        concept_base_class;
+    <- subject_domain_logic_test;;
+    
+    concept_allowed_domain
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [допустимый класс]
+        (* <- lang_ru;; *);
+        [allowed domain]
+        (* <- lang_en;; *);
+    <- subject_domain_logic_test;;
+    
+    concept_violating_domain
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [недопустимый класс]
+        (* <- lang_ru;; *);
+        [violating domain]
+        (* <- lang_en;; *);
+    <- subject_domain_logic_test;;
+    
+    nrel_test_relation
+    <- sc_node_non_role_relation;
+    => nrel_main_idtf:
+        [тестовое отношение*]
+        (* <- lang_ru;; *);
+        [test relation*]
+        (* <- lang_en;; *);
+    => nrel_domain:
+        concept_allowed_domain;
+    <- subject_domain_logic_test;;
+    
+    concept_violator
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [нарушитель]
+        (* <- lang_ru;; *);
+        [violator]
+        (* <- lang_en;; *);
+    => nrel_test_relation:
+        concept_violating_domain;
+    <- subject_domain_logic_test;;
+    
+    concept_correct_user
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [корректный пользователь]
+        (* <- lang_ru;; *);
+        [correct user]
+        (* <- lang_en;; *);
+    => nrel_test_relation:
+        concept_allowed_domain;
+    <- subject_domain_logic_test;;
+*];;
+
+section_test_logic
+-> rrel_key_sc_element: subject_domain_logic_test;;

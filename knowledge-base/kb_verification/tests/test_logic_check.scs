@@ -1,0 +1,20 @@
+// дубли понятий (одинаковый основной идентификатор, один язык)
+concept_test_dup_a 
+=> nrel_main_idtf: [тестовый дубль] (* <- lang_ru;; *);
+<- sc_node_class;;
+	
+concept_test_dup_b 
+=> nrel_main_idtf: [тестовый дубль] (* <- lang_ru;; *);
+<- sc_node_class;;
+
+// иерархия и область определения
+concept_test_tank_class => nrel_inclusion: concept_test_tank_subclass;;
+concept_test_tank_class -> concept_test_tank_1;;
+concept_test_tank_subclass -> concept_test_tank_2;;
+
+nrel_test_transports => nrel_domain: concept_test_tank_class;;
+
+// плохая связка: первый компонент вне области определения
+concept_test_not_tank => nrel_test_transports: concept_test_tank_1;;
+// хорошая связка: первый компонент — экземпляр подкласса
+concept_test_tank_2 => nrel_test_transports: concept_test_tank_1;;

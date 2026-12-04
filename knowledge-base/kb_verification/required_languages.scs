@@ -1,0 +1,5 @@
+required_languages
+=> nrel_main_idtf:
+    [обязательные языки базы знаний] (* <- lang_ru;; *);
+-> lang_ru;
+-> lang_en;;

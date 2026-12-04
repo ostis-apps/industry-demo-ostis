@@ -1,0 +1,89 @@
+section_test_completeness
+=> nrel_main_idtf:
+    [Раздел. Тест проверки полноты]
+    (* <- lang_ru;; *);
+    [Section. Test Completeness Check]
+    (* <- lang_en;; *);
+<- atomic_section;;
+
+section_test_completeness = [*
+    subject_domain_completeness_test
+    <- subject_domain;
+    => nrel_main_idtf:
+        [Предметная область теста полноты]
+        (* <- lang_ru;; *);
+        [Subject domain of completeness test]
+        (* <- lang_en;; *);
+    -> rrel_maximum_studied_object_class:
+        concept_complete;
+        concept_missing_en;
+        concept_literal_translation;
+        concept_asymmetric_explanation;;
+
+    concept_complete
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [полное понятие]
+        (* <- lang_ru;; *);
+        [complete concept]
+        (* <- lang_en;; *);
+    => nrel_definition:
+        [Полное понятие — это понятие с полными переводами.]
+        (* <- lang_ru;; *);
+    => nrel_definition:
+        [A complete concept is a concept with full translations.]
+        (* <- lang_en;; *);
+    <- subject_domain_completeness_test;;
+    
+    concept_missing_en
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [нет английского определения]
+        (* <- lang_ru;; *);
+    => nrel_definition:
+        [Определение без английского перевода.]
+        (* <- lang_ru;; *);
+    <- subject_domain_completeness_test;;
+    
+    concept_literal_translation
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [дословный перевод]
+        (* <- lang_ru;; *);
+        [дословный перевод]
+        (* <- lang_en;; *);
+    <- subject_domain_completeness_test;;
+    
+    concept_asymmetric_explanation
+    <- sc_node_class;
+    => nrel_main_idtf:
+        [асимметричное пояснение]
+        (* <- lang_ru;; *);
+        [asymmetric explanation]
+        (* <- lang_en;; *);
+    => nrel_definition:
+        [Определение присутствует на обоих языках.]
+        (* <- lang_ru;; *);
+    => nrel_definition:
+        [Definition is present in both languages.]
+        (* <- lang_en;; *);
+    <- rrel_key_sc_element: ...
+    (*
+    <- explanation;;
+    => nrel_main_idtf:
+        [Поясн. (асимметричное пояснение)]
+        (* <- lang_ru;; *);;
+    <= nrel_sc_text_translation: ...
+    (*
+    -> rrel_example:
+        [Пояснение только на русском языке.]
+        (*
+        <- lang_ru;;
+        *);;
+    *);;
+    *);
+    <- subject_domain_completeness_test;;
+*];;
+
+section_test_completeness
+-> rrel_key_sc_element: subject_domain_completeness_test;;

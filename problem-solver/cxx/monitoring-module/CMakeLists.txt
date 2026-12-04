@@ -2,8 +2,6 @@ add_library(monitoring-module SHARED agents.cpp assessment.cpp classification.cp
 target_link_libraries(monitoring-module PRIVATE sc-machine::sc-memory)
 set_target_properties(monitoring-module PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/extensions")
 
-add_executable(monitoring-cases EXCLUDE_FROM_ALL test/monitoring_cases.cpp)
-target_link_libraries(monitoring-cases PRIVATE sc-machine::sc-memory)
 set(monitoring_case_args
     "${PROJECT_SOURCE_DIR}/knowledge-base/subject_domain_of_monitoring"
     "$<TARGET_FILE:monitoring-module>")

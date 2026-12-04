@@ -1,0 +1,18 @@
+ui_menu_kb_verification
+<- ui_user_command_class_atom; 
+<-ui_user_command_class_view_kb; 
+<-ui_one_argument_command_class;
+=> nrel_main_idtf:
+	[Проверить фрагмент базы знаний]
+	(* <- lang_ru;; *);
+=> ui_nrel_command_template:
+	[*
+		action_verify_kb_fragment _-> ._action_verify_kb_fragment_instance
+			(*
+				_-> rrel_1:: ui_arg_1;;
+			*);;
+		._action_verify_kb_fragment_instance <-_ action;;
+	*];
+=> ui_nrel_command_lang_template: [Проверить фрагмент $ui_arg_1] (* <- lang_ru;; *);;
+
+information_action => nrel_inclusion: action_verify_kb_fragment;;
