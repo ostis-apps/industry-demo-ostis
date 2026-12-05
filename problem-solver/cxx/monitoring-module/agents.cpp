@@ -1,6 +1,7 @@
 #include "graph.hpp"
 #include "reporting.hpp"
 #include <sc-memory/sc_module.hpp>
+#include "solution_agents.hpp"
 #include <mutex>
 
 using namespace monitoring;
@@ -255,6 +256,7 @@ class MonitoringModule : public ScModule
   void Initialize(ScMemoryContext *) override
   {
     registerReportingAgents(*this);
+    registerSolutionAgents(*this);
   }
 };
 

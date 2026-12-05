@@ -1,0 +1,91 @@
+// B4/B5: решение, модельное исполнение и проверка эффекта.
+// Эти идентификаторы являются контрактом между B4/B5 и будущими B1-B3.
+
+mon_solution_allowed_auto
+<- sc_node_class;
+=> nrel_main_idtf: [вариант, разрешенный к автоматическому исполнению] (* <- lang_ru;; *);;
+
+mon_solution_operator_confirmed
+<- sc_node_class;
+=> nrel_main_idtf: [вариант, подтвержденный оператором] (* <- lang_ru;; *);;
+
+mon_solution_applied
+<- sc_node_class;
+=> nrel_main_idtf: [вариант применен] (* <- lang_ru;; *);;
+
+mon_solution_no_effect
+<- sc_node_class;
+=> nrel_main_idtf: [вариант, не давший эффекта] (* <- lang_ru;; *);;
+
+mon_solution_execution_failed
+<- sc_node_class;
+=> nrel_main_idtf: [вариант, исполнение которого не удалось] (* <- lang_ru;; *);;
+
+mon_action_executed_successfully
+<- sc_node_class;
+=> nrel_main_idtf: [успешно выполненное действие] (* <- lang_ru;; *);;
+
+mon_effect_confirmed
+=> nrel_main_idtf: [показания вернулись в норму] (* <- lang_ru;; *);;
+
+mon_effect_not_confirmed
+=> nrel_main_idtf: [эффекта нет] (* <- lang_ru;; *);;
+
+mon_effect_unknown
+=> nrel_main_idtf: [эффект не определен: недостаточно новых данных] (* <- lang_ru;; *);;
+
+rrel_mon_situation
+<- sc_node_role_relation;
+=> nrel_main_idtf: [ситуация, для которой выбрано решение′] (* <- lang_ru;; *);;
+
+rrel_mon_command
+<- sc_node_role_relation;
+=> nrel_main_idtf: [команда варианта решения′] (* <- lang_ru;; *);;
+
+rrel_mon_target_device
+<- sc_node_role_relation;
+=> nrel_main_idtf: [целевое устройство команды′] (* <- lang_ru;; *);;
+
+rrel_mon_solution
+<- sc_node_role_relation;
+=> nrel_main_idtf: [проверяемый вариант решения′] (* <- lang_ru;; *);;
+
+rrel_mon_snapshot
+<- sc_node_role_relation;
+=> nrel_main_idtf: [снимок измерений для проверки′] (* <- lang_ru;; *);;
+
+rrel_mon_baseline
+<- sc_node_role_relation;
+=> nrel_main_idtf: [исходное время измерения канала′] (* <- lang_ru;; *);;
+
+rrel_mon_baseline_sensor
+<- sc_node_role_relation;
+=> nrel_main_idtf: [измерительный канал исходного снимка′] (* <- lang_ru;; *);;
+
+rrel_mon_baseline_time
+<- sc_node_role_relation;
+=> nrel_main_idtf: [время последнего исходного измерения′] (* <- lang_ru;; *);;
+
+rrel_mon_effect
+<- sc_node_role_relation;
+=> nrel_main_idtf: [результат проверки эффекта решения′] (* <- lang_ru;; *);;
+
+action_mon_execute_solution
+<- sc_node_class;
+=> nrel_main_idtf: [исполнить вариант решения] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+action_mon_start_result_verification
+<- sc_node_class;
+=> nrel_main_idtf: [запустить проверку эффекта решения] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+action_mon_verify_solution_effect
+<- sc_node_class;
+=> nrel_main_idtf: [проверить эффект примененного решения] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+action_mon_collect_solution_verification
+<- sc_node_class;
+=> nrel_main_idtf: [получить результат проверки эффекта решения] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
