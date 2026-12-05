@@ -11,17 +11,6 @@
 class Keynodes : public ScKeynodes
 {
 public:
-  // --- уже существовавшие ключевые sc-элементы модуля ---
-  static inline ScKeynode const action_search_subdividing{"action_search_subdividing", ScType::ConstNodeClass};
-  static inline ScKeynode const nrel_subdividing{"nrel_subdividing", ScType::ConstNodeNonRole};
-  static inline ScKeynode const action_search_isomorphic_structures{
-      "action_search_isomorphic_structures",
-      ScType::ConstNodeClass};
-  static inline ScKeynode const nrel_search_result{"nrel_search_result", ScType::ConstNodeNonRole};
-  static inline ScKeynode const empty_set{"empty_set", ScType::ConstNodeClass};
-  static inline ScKeynode const action_search_minimum_path{"action_search_minimum_path", ScType::ConstNodeClass};
-  static inline ScKeynode const action_example_inference{"action_example_inference", ScType::ConstNodeClass};
-
   // --- классы действий (вопросов) для агентов ответов ---
   // вопрос «что такое X»
   static inline ScKeynode const action_get_definition{"action_get_definition", ScType::ConstNodeClass};
