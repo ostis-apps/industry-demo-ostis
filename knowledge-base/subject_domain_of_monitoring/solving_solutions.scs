@@ -1,0 +1,103 @@
+// Знания о решениях и контракт между B2, B3 и B4/B5.
+
+// === Решения и их команды ===
+
+training_stop_pump
+-> rrel_mon_solution_for_class: mon_fault_low_level;
+-> rrel_mon_applicability: [0.9];
+-> rrel_mon_command: mon_command_stop_pump;;
+
+training_connect_reserve_tank
+-> rrel_mon_solution_for_class: mon_fault_low_level;
+-> rrel_mon_applicability: [0.7];
+-> rrel_mon_command: mon_command_connect_reserve_tank;;
+
+// === Команды и целевые устройства ===
+
+mon_command_stop_pump
+=> nrel_main_idtf: [команда остановки насоса №1] (* <- lang_ru;; *);
+-> rrel_mon_target_device: mon_device_pump;;
+
+mon_command_connect_reserve_tank
+=> nrel_main_idtf: [команда подключения резервной ёмкости] (* <- lang_ru;; *);
+-> rrel_mon_target_device: mon_device_reserve_tank;;
+
+mon_device_reserve_tank
+=> nrel_main_idtf: [резервная ёмкость №1] (* <- lang_ru;; *);;
+
+// === Роли (единые имена для всех агентов направления) ===
+
+rrel_mon_solution_for_class <- sc_node_role_relation;
+=> nrel_main_idtf: [решение для класса′] (* <- lang_ru;; *);;
+rrel_mon_applicability <- sc_node_role_relation;
+=> nrel_main_idtf: [оценка применимости′] (* <- lang_ru;; *);;
+rrel_mon_situation <- sc_node_role_relation;
+=> nrel_main_idtf: [ситуация варианта′] (* <- lang_ru;; *);;
+rrel_mon_solution_prototype <- sc_node_role_relation;
+=> nrel_main_idtf: [прототип решения′] (* <- lang_ru;; *);;
+rrel_mon_solution_list <- sc_node_role_relation;
+=> nrel_main_idtf: [список вариантов решения′] (* <- lang_ru;; *);;
+rrel_mon_options_graph <- sc_node_role_relation;
+=> nrel_main_idtf: [структура списка вариантов′] (* <- lang_ru;; *);;
+rrel_mon_command <- sc_node_role_relation;
+=> nrel_main_idtf: [команда варианта решения′] (* <- lang_ru;; *);;
+rrel_mon_target_device <- sc_node_role_relation;
+=> nrel_main_idtf: [целевое устройство команды′] (* <- lang_ru;; *);;
+
+// === Классы состояний варианта решения (B2/B3) ===
+
+mon_solution_awaiting_validation <- sc_node_class;
+=> nrel_main_idtf: [вариант решения, ожидающий проверки] (* <- lang_ru;; *);;
+
+mon_solution_rejected <- sc_node_class;
+=> nrel_main_idtf: [отклоненный вариант решения] (* <- lang_ru;; *);;
+
+mon_solution_awaiting_operator <- sc_node_class;
+=> nrel_main_idtf: [вариант, ожидающий подтверждения оператора] (* <- lang_ru;; *);;
+
+// === Действие B2 ===
+
+action_mon_search_solution
+<- sc_node_class;
+=> nrel_main_idtf: [подобрать варианты решения] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+// === Знания для валидации (B3) ===
+mon_command_stop_pump
+-> rrel_mon_command_risk: mon_risk_low;
+-> rrel_mon_allowed_state: state_running;;
+mon_command_connect_reserve_tank
+-> rrel_mon_command_risk: mon_risk_high;
+-> rrel_mon_allowed_state: state_running;;
+
+rrel_mon_permissibility <- sc_node_role_relation;
+=> nrel_main_idtf: [допустимость′] (* <- lang_ru;; *);;
+rrel_mon_rejection_reason <- sc_node_role_relation;
+=> nrel_main_idtf: [причина недопустимости′] (* <- lang_ru;; *);;
+rrel_mon_risk <- sc_node_role_relation;
+=> nrel_main_idtf: [оценка риска′] (* <- lang_ru;; *);;
+rrel_mon_command_risk <- sc_node_role_relation;
+=> nrel_main_idtf: [риск команды′] (* <- lang_ru;; *);;
+rrel_mon_allowed_state <- sc_node_role_relation;
+=> nrel_main_idtf: [допустимое состояние ISA-88′] (* <- lang_ru;; *);;
+rrel_mon_active_lock <- sc_node_role_relation;
+=> nrel_main_idtf: [активная блокировка′] (* <- lang_ru;; *);;
+rrel_mon_validation_graph <- sc_node_role_relation;
+=> nrel_main_idtf: [структура проверки варианта′] (* <- lang_ru;; *);;
+
+mon_permissible => nrel_main_idtf: [допустим] (* <- lang_ru;; *);;
+mon_not_permissible => nrel_main_idtf: [недопустим] (* <- lang_ru;; *);;
+mon_risk_low => nrel_main_idtf: [низкий риск] (* <- lang_ru;; *);;
+mon_risk_high => nrel_main_idtf: [высокий риск] (* <- lang_ru;; *);;
+mon_lock_active => nrel_main_idtf: [активная блокировка] (* <- lang_ru;; *);;
+mon_state_forbidden => nrel_main_idtf: [недопустимо в текущем состоянии ISA-88] (* <- lang_ru;; *);;
+mon_lock_maintenance => nrel_main_idtf: [блокировка на обслуживание] (* <- lang_ru;; *);;
+
+action_mon_validate_solution <- sc_node_class;
+=> nrel_main_idtf: [проверить допустимость варианта решения] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+action_mon_simulate_recovery
+<- sc_node_class;
+=> nrel_main_idtf: [сымитировать восстановление показаний] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;

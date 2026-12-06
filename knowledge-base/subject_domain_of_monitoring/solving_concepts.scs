@@ -1,0 +1,32 @@
+mon_operator_message
+<- sc_node_class;
+=> nrel_main_idtf: [сообщение о нештатной ситуации] (* <- lang_ru;; *);;
+
+rrel_mon_about_situation
+<- sc_node_role_relation;
+=> nrel_main_idtf: [о ситуации′] (* <- lang_ru;; *);;
+
+rrel_mon_message_criticality
+<- sc_node_role_relation;
+=> nrel_main_idtf: [критичность сообщения′] (* <- lang_ru;; *);;
+
+rrel_mon_required_action
+<- sc_node_role_relation;
+=> nrel_main_idtf: [требуемое действие оператора′] (* <- lang_ru;; *);;
+
+rrel_mon_message_graph
+<- sc_node_role_relation;
+=> nrel_main_idtf: [структура сообщения′] (* <- lang_ru;; *);;
+
+action_mon_notify_operator
+<- sc_node_class;
+=> nrel_main_idtf: [сформировать сообщение оператору] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+action_mon_confirm_solution
+<- sc_node_class;
+=> nrel_main_idtf: [подтвердить вариант решения] (* <- lang_ru;; *);
+<= nrel_inclusion: information_action;;
+
+mon_personnel_intervention
+=> nrel_main_idtf: [вмешательство персонала] (* <- lang_ru;; *);;

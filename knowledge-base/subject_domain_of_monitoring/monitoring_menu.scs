@@ -10,7 +10,9 @@ ui_menu_mon_analysis
     ui_menu_mon_classify;
     ui_menu_mon_assess;
     ui_menu_mon_report;
-    ui_menu_mon_statistics
+    ui_menu_mon_statistics;
+    ui_menu_mon_confirm;
+    ui_menu_mon_simulate
 };;
 
 ui_menu_mon_validation

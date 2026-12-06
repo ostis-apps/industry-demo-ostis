@@ -12,23 +12,14 @@ nrel_verification_result <- sc_node_non_role_relation;
 concept_missing_main_idtf <- sc_node_class;
 	=> nrel_main_idtf: [отсутствие основного идентификатора] (* <- lang_ru;; *);;
 
-concept_missing_main_idtf <- sc_node_class;
-    => nrel_main_idtf: [отсутствие основного идентификатора] (* <- lang_ru;; *);;
-
 concept_missing_definition <- sc_node_class;
     => nrel_main_idtf: [отсутствие определения] (* <- lang_ru;; *);;
-
-concept_missing_subject_domain <- sc_node_class;
-    => nrel_main_idtf: [отсутствие принадлежности к предметной области] (* <- lang_ru;; *);;
 
 concept_dangling_element <- sc_node_class;
     => nrel_main_idtf: [висячий элемент базы знаний] (* <- lang_ru;; *);;
 
 concept_missing_system_idtf <- sc_node_class;
     => nrel_main_idtf: [отсутствие системного идентификатора] (* <- lang_ru;; *);;
-
-concept_duplicate_system_idtf <- sc_node_class;
-    => nrel_main_idtf: [дублирование системного идентификатора] (* <- lang_ru;; *);;
 
 concept_idtf_prefix_mismatch <- sc_node_class;
     => nrel_main_idtf: [несоответствие префикса системного идентификатора] (* <- lang_ru;; *);;
@@ -38,3 +29,9 @@ concept_idtf_prefix_mismatch <- sc_node_class;
 => nrel_main_idtf:
     [отсутствующий перевод'] (* <- lang_ru;; *);
     [missing translation'] (* <- lang_en;; *);;
+    
+subject_domain_kb_verification
+<- subject_domain;
+=> nrel_main_idtf:
+    [Предметная область верификации базы знаний] (* <- lang_ru;; *);
+    [Subject domain of knowledge base verification] (* <- lang_en;; *);;
