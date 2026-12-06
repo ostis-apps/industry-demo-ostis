@@ -9,6 +9,7 @@
 #include <mutex>
 #include <optional>
 #include <vector>
+#include <thread>
 
 namespace monitoring
 {
@@ -120,15 +121,17 @@ void finishIncident(Graph const & g, ScAddr incident, ScAddr solution, bool wasR
   }
 
   if (unknown)
+  {
+    // Недостаточно данных для повторного анализа — сразу передаём персоналу.
     g.field(result, solution, "rrel_mon_effect", g.key("mon_effect_unknown"));
+    memberOnce(g, personnel, incident);
+  }
   else
   {
+    // Эффекта нет: B2 сам подберёт следующий вариант или эскалирует при исчерпании.
     g.field(result, solution, "rrel_mon_effect", g.key("mon_effect_not_confirmed"));
     memberOnce(g, noEffect, solution);
   }
-
-  // B2 is not present yet. Until it can select another solution, safely escalate the incident.
-  memberOnce(g, personnel, incident);
 }
 
 // B4: model execution. It records command steps in SC-memory; it does not operate equipment.
@@ -276,6 +279,12 @@ public:
     attach(g, action, "rrel_mon_solution", solution);
     attach(g, action, "rrel_mon_situation", incident);
     attach(g, action, "rrel_mon_snapshot", snapshot);
+    
+    // Модельное исполнение не меняет показания. Ждём появления свежих отсчётов
+    // (их пишет имитатор восстановления), но не дольше отведённого времени.
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    while (std::chrono::steady_clock::now() < deadline && !hasFreshReadings(g, action))
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
     auto analysis = m_context.GenerateAction(analyzeAction);
     analysis.SetArgument(1, snapshot);

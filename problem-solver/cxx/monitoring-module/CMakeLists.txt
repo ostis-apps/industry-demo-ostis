@@ -5,7 +5,9 @@ add_library(monitoring-module SHARED
     graph.cpp
     reporting.cpp
     solution_agents.cpp
+    solving.cpp
 )
+
 target_link_libraries(monitoring-module PRIVATE sc-machine::sc-memory)
 set_target_properties(monitoring-module PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/extensions")
 

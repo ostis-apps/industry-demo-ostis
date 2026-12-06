@@ -1,5 +1,6 @@
 #include "graph.hpp"
 #include "reporting.hpp"
+#include "solving.hpp"
 #include <sc-memory/sc_module.hpp>
 #include "solution_agents.hpp"
 #include <mutex>
@@ -257,6 +258,7 @@ class MonitoringModule : public ScModule
   {
     registerReportingAgents(*this);
     registerSolutionAgents(*this);
+    registerSolvingAgents(*this);
   }
 };
 
