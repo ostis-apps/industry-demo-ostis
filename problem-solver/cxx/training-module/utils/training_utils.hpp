@@ -29,8 +29,6 @@ inline ScAddr ResolveNumericRole(ScAgentContext & context, size_t index)
 }
 
 // Строит точную 5-элементную SC-конструкцию:
-// (1: source) --(2: ConstPermPosArc)--> (3: target), и (4: role) --(5: ConstPermPosArc)--> (2)
-// Все 5 элементов добавляются в результирующую структуру.
 inline ScAddr GenerateRoleConstruction(
     ScAgentContext & context,
     ScStructure & structure,

@@ -1,10 +1,33 @@
 #include "graph.hpp"
 #include <algorithm>
 #include <charconv>
+#include <chrono>
+#include <mutex>
 #include <cmath>
 
 namespace monitoring
 {
+double currentTimeMinutes()
+{
+  using namespace std::chrono;
+  return duration<double, std::ratio<60>>(system_clock::now().time_since_epoch()).count();
+}
+
+void closeIncident(Graph const & g, ScAddr incident, ScAddr outcome)
+{
+  static std::mutex closing;
+  std::lock_guard<std::mutex> lock(closing);
+  if (g.ctx.CheckConnector(g.key("mon_resolved_incident"), incident, ScType::ConstPermPosArc)
+      || g.ctx.CheckConnector(g.key("mon_incident_for_personnel"), incident, ScType::ConstPermPosArc))
+    return;
+  if (g.all(incident, "rrel_mon_incident_end").empty())
+  {
+    auto arc = g.ctx.GenerateConnector(ScType::ConstPermPosArc, incident, g.numeric(currentTimeMinutes()));
+    g.ctx.GenerateConnector(ScType::ConstPermPosArc, g.key("rrel_mon_incident_end"), arc);
+  }
+  g.ctx.GenerateConnector(ScType::ConstPermPosArc, outcome, incident);
+}
+
 ScAddr Graph::key(std::string const & id) const
 {
   auto addr = ctx.SearchElementBySystemIdentifier(id);

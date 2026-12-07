@@ -274,7 +274,7 @@ ScAddr searchGraph(Graph const & g, ScAddr situation)
   auto option = nextUnused(g, list);
   if (!option.IsValid())
   {
-    g.ctx.GenerateConnector(ScType::ConstPermPosArc, escalated, situation);  // options exhausted
+    closeIncident(g, situation, escalated);  // options exhausted
     return view;
   }
   // Construction 4, published last so B3 sees the complete option context.

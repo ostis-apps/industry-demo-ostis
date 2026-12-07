@@ -76,12 +76,6 @@ std::optional<double> latestSampleTime(Graph const & g, ScAddr sensor)
   return latest;
 }
 
-double currentTimeMinutes()
-{
-  using namespace std::chrono;
-  return duration<double, std::ratio<60>>(system_clock::now().time_since_epoch()).count();
-}
-
 bool resultContainsClass(Graph const & g, ScAddr result, ScAddr cls)
 {
   if (!result.IsValid())
@@ -116,7 +110,7 @@ void finishIncident(Graph const & g, ScAddr incident, ScAddr solution, bool wasR
   if (wasResolved)
   {
     g.field(result, solution, "rrel_mon_effect", g.key("mon_effect_confirmed"));
-    memberOnce(g, resolved, incident);
+    closeIncident(g, incident, resolved);
     return;
   }
 
@@ -124,7 +118,7 @@ void finishIncident(Graph const & g, ScAddr incident, ScAddr solution, bool wasR
   {
     // Недостаточно данных для повторного анализа — сразу передаём персоналу.
     g.field(result, solution, "rrel_mon_effect", g.key("mon_effect_unknown"));
-    memberOnce(g, personnel, incident);
+    closeIncident(g, incident, personnel);
   }
   else
   {

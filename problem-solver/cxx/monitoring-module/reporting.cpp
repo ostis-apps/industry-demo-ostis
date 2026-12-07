@@ -18,7 +18,6 @@ ScKeynode const makeReport{"action_mon_incident_report", ScType::ConstNodeClass}
 ScKeynode const updateStats{"action_mon_statistics_update", ScType::ConstNodeClass};
 ScKeynode const showReport{"action_mon_show_incident_report", ScType::ConstNodeClass};
 ScKeynode const showStats{"action_mon_show_failure_statistics", ScType::ConstNodeClass};
-// Event callbacks and UI requests may concern the same incident at the same time.
 std::mutex reportingMutex;
 
 bool contains(Graph const & g, ScAddr set, ScAddr item)
@@ -79,7 +78,7 @@ void writeChronology(Graph const & g, ScStructure & result, ScAddr protocol, ScA
 // Include the original labelled arcs so an execution can be inspected in sc-web.
 void includeExecutionFields(Graph const & g, ScStructure & result, ScAddr step)
 {
-  for (auto role : {"rrel_mon_time", "rrel_mon_applied_solution"})
+  for (auto role : {"rrel_mon_time", "rrel_mon_applied_solution", "rrel_mon_command", "rrel_mon_target_device"})
   {
     auto fields =
         g.ctx.CreateIterator5(step, ScType::ConstPermPosArc, ScType::Unknown, ScType::ConstPermPosArc, g.key(role));
@@ -101,14 +100,15 @@ ScAddr reportGraph(Graph const & g, ScAddr incident)
   if (done == contains(g, escalated, incident))
     return {};
 
-  std::map<double, ScAddr> stepsByTime;
+  std::multimap<double, ScAddr> stepsByTime;
   ScAddrSet solutions;
   for (auto step : g.all(incident, "rrel_mon_execution"))
   {
     auto time = g.value(step, "rrel_mon_time");
     auto solution = g.one(step, "rrel_mon_applied_solution");
-    if (!solution.IsValid() || !time || !stepsByTime.emplace(*time, step).second)
+    if (!solution.IsValid() || !time)
       return {};
+    stepsByTime.emplace(*time, step);
     solutions.insert(solution);
   }
 

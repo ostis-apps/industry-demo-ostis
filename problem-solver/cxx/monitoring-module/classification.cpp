@@ -152,6 +152,7 @@ bool classify(Graph const & g, ScAddr snapshot, ScAddr graph, ScStructure & resu
     g.member(result, g.key("mon_normal_situation"), occurrence);
     return true;
   }
+  g.field(result, occurrence, "rrel_mon_incident_start", g.numeric(currentTimeMinutes()));
   g.member(result, type, occurrence);
   g.field(result, occurrence, "rrel_mon_criticality", severity);
   g.field(result, occurrence, "rrel_mon_likely_cause", cause);

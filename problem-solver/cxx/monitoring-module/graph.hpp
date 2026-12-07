@@ -29,6 +29,9 @@ public:
   ScAgentContext & ctx;
 };
 
+double currentTimeMinutes();
+void closeIncident(Graph const & g, ScAddr incident, ScAddr outcome);
+
 struct Sample
 {
   double time;
