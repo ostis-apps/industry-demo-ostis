@@ -17,9 +17,11 @@ section_test_structure = [*
     -> rrel_maximum_studied_object_class:
         concept_valid_structure;
         concept_missing_main_idtf;
-        concept_dangling;
         wrong_prefix_concept;
-        rrel_wrong_role;
+        concept_dangling;
+   
+   -> rrel_explored_relation:
+        nrel_wrong_role;
         nrel_wrong_non_role;;
     
     concept_valid_structure
@@ -31,9 +33,16 @@ section_test_structure = [*
         (* <- lang_en;; *);
     <- subject_domain_structure_test;;
     
-    concept_missing_main_idtf
+    concept_test_missing_main_idtf
     <- sc_node_class;
     <- subject_domain_structure_test;;
+    => nrel_definition:
+        [Элемент, чей основной идентификатор остутствует.]
+        (* <- lang_ru;; *);
+    => nrel_definition:
+        [Element which main idntf is missing.]
+        (* <- lang_en;; *);;
+    
     
     concept_dangling
     <- sc_node_class;
@@ -42,25 +51,40 @@ section_test_structure = [*
     wrong_prefix_concept
     <- sc_node_class;
     => nrel_main_idtf:
-        [неверный префикс]
+        [класс с неверным префиксом]
         (* <- lang_ru;; *);
         [wrong prefix]
         (* <- lang_en;; *);
     <- subject_domain_structure_test;;
     
-    rrel_wrong_role
+    nrel_wrong_role
     <- sc_node_role_relation;
     => nrel_main_idtf:
-        [неверное ролевое отношение']
+        [ролевое отношение с префиксом nrel']
         (* <- lang_ru;; *);
+        [wrong role relation']
+        (* <- lang_en;; *);
     <- subject_domain_structure_test;;
+    
+    test_element_for_wrong_nrel_1
+    => nrel_main_idtf:
+        [тестовый узел 1 для проверки неверного отношения];;
+        
+    test_element_for_wrong_nrel_2
+    => nrel_main_idtf:
+        [тестовый узел 2 для проверки неверного отношения];
+    -> nrel_wrong_non_role:
+        test_element_for_wrong_nrel_1;;
     
     nrel_wrong_non_role
     <- sc_node_non_role_relation;
     => nrel_main_idtf:
-        [неверное неролевое отношение*]
+        [неролевое отношение, помечающее ролевую связку*]
         (* <- lang_ru;; *);
-    <- subject_domain_structure_test;;
+        [wrong non-role relation*]
+        (* <- lang_en;; *);
+        <- subject_domain_structure_test;;
+    
 *];;
 
 section_test_structure

@@ -37,21 +37,38 @@ ScAddr KbVerificationReportAgent::GetSeverity(ScAddr const & type) const
   return Keynodes::concept_severity_error;
 }
 
-// Конструкции 2-4 спецификации: замечание + тип + серьёзность + элемент(ы).
 void KbVerificationReportAgent::AddRemark(
-    ScAddr const & reportNode, ScAddr const & type,
-    std::vector<ScAddr> const & elements, ScStructure & report,
-    ScAddr const & lang)
+  ScAddr const & reportNode, ScAddr const & type,
+  std::vector<ScAddr> const & elements, ScStructure & report,
+  ScAddr const & lang)
 {
   ScAddr const remark = m_context.GenerateNode(ScType::ConstNode);
-  AddRole(reportNode, remark, Keynodes::rrel_remark, report);
-  AddRole(remark, type, Keynodes::rrel_remark_type, report);
-  AddRole(remark, GetSeverity(type), Keynodes::rrel_severity, report);
-  for (ScAddr const & el : elements)
-    if (el.IsValid())
-      AddRole(remark, el, Keynodes::rrel_remark_element, report);
+
+  // отчёт -> замечание (без роли)
+  ScAddr const listArc = m_context.GenerateConnector(ScType::ConstPermPosArc, reportNode, remark);
+  report << reportNode << listArc << remark;
+
+  // атрибуты входят В замечание (без ролей)
+  ScAddr const typeArc = m_context.GenerateConnector(ScType::ConstPermPosArc, type, remark);
+  report << type << typeArc << remark;
+
+  ScAddr const sev = GetSeverity(type);
+  ScAddr const sevArc = m_context.GenerateConnector(ScType::ConstPermPosArc, sev, remark);
+  report << sev << sevArc << remark;
+
   if (lang.IsValid())
-    AddRole(remark, lang, Keynodes::rrel_remark_language, report);
+  {
+    ScAddr const langArc = m_context.GenerateConnector(ScType::ConstPermPosArc, lang, remark);
+    report << lang << langArc << remark;
+  }
+
+  // исходящие — к проверяемым элементам (без ролей, без 1'/2')
+  for (ScAddr const & el : elements)
+  {
+    if (!el.IsValid()) continue;
+    ScAddr const elArc = m_context.GenerateConnector(ScType::ConstPermPosArc, remark, el);
+    report << remark << elArc << el;
+  }
 }
 
 ScResult KbVerificationReportAgent::DoProgram(ScAction & action)
@@ -68,8 +85,10 @@ ScResult KbVerificationReportAgent::DoProgram(ScAction & action)
       ScType::ConstPermPosArc, Keynodes::concept_verification_report, reportNode);
   report << Keynodes::concept_verification_report << classArc << reportNode;
   if (m_context.IsElement(fragment))
-    AddRole(reportNode, fragment, Keynodes::rrel_report_fragment, report);
-
+  {
+    ScAddr const fragArc = m_context.GenerateConnector(ScType::ConstPermPosArc, reportNode, fragment);
+    report << reportNode << fragArc << fragment;
+  }
   ScAddrUnorderedSet seen;
   size_t count = 0, nStruct = 0, nLogic = 0, nComp = 0;
 
@@ -88,47 +107,55 @@ ScResult KbVerificationReportAgent::DoProgram(ScAction & action)
       if (!m_context.GetElementType(m).IsConnector())
         continue;
 
-      // A) структура: element -> violation, роль rrel_convention_violation
+      // A) структура: класс нарушения -> замечание (роль rrel_convention_violation)
       if (m_context.CheckConnector(Keynodes::rrel_convention_violation, m, ScType::ConstPermPosArc))
       {
-        AddRemark(reportNode, m_context.GetArcTargetElement(m),
-                  {m_context.GetArcSourceElement(m)}, report);
-        ++count; ++nStruct;
+        ScAddr const type = m_context.GetArcSourceElement(m);        // класс нарушения
+        ScAddr const remarkNode = m_context.GetArcTargetElement(m);  // узел замечания
+        auto eIt = m_context.CreateIterator3(remarkNode, ScType::ConstPermPosArc, ScType::Unknown);
+        if (eIt->Next())                                             // единственная исходящая -> элемент
+        {
+          AddRemark(reportNode, type, {eIt->Get(2)}, report);
+          ++count; ++nStruct;
+        }
         continue;
       }
 
-      // C) полнота: element -> gap, роль rrel_missing_translation; тип берём у gap по rrel_gap_type
+      // C) полнота: gap -> элемент (роль rrel_missing_translation); тип и язык — входящие в gap
       if (m_context.CheckConnector(Keynodes::rrel_missing_translation, m, ScType::ConstPermPosArc))
       {
-        ScAddr const el  = m_context.GetArcSourceElement(m);
-        ScAddr const gap = m_context.GetArcTargetElement(m);
-        auto tIt = m_context.CreateIterator5(
-            gap, ScType::ConstPermPosArc, ScType::Unknown, ScType::ConstPermPosArc, Keynodes::rrel_gap_type);
-          if (tIt->Next())
-          {
-          auto langIt = m_context.CreateIterator5(
-              gap, ScType::ConstPermPosArc, ScType::Unknown, ScType::ConstPermPosArc, Keynodes::rrel_gap_language);
-          ScAddr const lang = langIt->Next() ? langIt->Get(2) : ScAddr::Empty;
-          AddRemark(reportNode, tIt->Get(2), {el}, report, lang);
+        ScAddr const gap = m_context.GetArcSourceElement(m);
+        ScAddr const el  = m_context.GetArcTargetElement(m);
+        auto tIt = m_context.CreateIterator5(ScType::Unknown, ScType::ConstPermPosArc, gap,
+            ScType::ConstPermPosArc, Keynodes::rrel_gap_type);
+        if (tIt->Next())
+        {
+          ScAddr const type = tIt->Get(0);
+          auto lIt = m_context.CreateIterator5(ScType::Unknown, ScType::ConstPermPosArc, gap,
+              ScType::ConstPermPosArc, Keynodes::rrel_gap_language);
+          ScAddr const lang = lIt->Next() ? lIt->Get(0) : ScAddr::Empty;
+          AddRemark(reportNode, type, {el}, report, lang);
           utils::AppendLog("logs/KbVerificationReportAgent.log",
               "completeness remark: element=" + m_context.GetElementSystemIdentifier(el) +
-              " type=" + m_context.GetElementSystemIdentifier(tIt->Get(2)) +
+              " type=" + m_context.GetElementSystemIdentifier(type) +
               " lang=" + (lang.IsValid() ? m_context.GetElementSystemIdentifier(lang) : std::string("-")));
           ++count; ++nComp;
-          }
+        }
         continue;
       }
 
-      // B) логика: c -> kind, роль rrel_contradiction_kind; участники по rrel_participant
+      // B) логика: вид -> c (роль rrel_contradiction_kind); участники c -> 1'/2'
       if (m_context.CheckConnector(Keynodes::rrel_contradiction_kind, m, ScType::ConstPermPosArc))
       {
-        ScAddr const c    = m_context.GetArcSourceElement(m);
-        ScAddr const kind = m_context.GetArcTargetElement(m);
+        ScAddr const kind = m_context.GetArcSourceElement(m);
+        ScAddr const c    = m_context.GetArcTargetElement(m);
         std::vector<ScAddr> parts;
-        auto pIt = m_context.CreateIterator5(
-            c, ScType::ConstPermPosArc, ScType::Unknown, ScType::ConstPermPosArc, Keynodes::rrel_participant);
-        while (pIt->Next())
-          parts.push_back(pIt->Get(2));
+        auto p1 = m_context.CreateIterator5(c, ScType::ConstPermPosArc, ScType::Unknown,
+            ScType::ConstPermPosArc, ScKeynodes::rrel_1);
+        if (p1->Next()) parts.push_back(p1->Get(2));
+        auto p2 = m_context.CreateIterator5(c, ScType::ConstPermPosArc, ScType::Unknown,
+            ScType::ConstPermPosArc, ScKeynodes::rrel_2);
+        if (p2->Next()) parts.push_back(p2->Get(2));
         AddRemark(reportNode, kind, parts, report);
         ++count; ++nLogic;
         continue;

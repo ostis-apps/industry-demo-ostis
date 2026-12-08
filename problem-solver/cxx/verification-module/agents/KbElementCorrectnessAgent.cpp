@@ -1,5 +1,8 @@
 #include "KbElementCorrectnessAgent.hpp"
 #include "keynodes/Keynodes.hpp"
+#include "utils/AppendLog.hpp"
+
+#include <string>
 
 #include <sc-memory/sc_result.hpp>
 #include <sc-memory/sc_structure.hpp>
@@ -72,37 +75,85 @@ bool KbElementCorrectnessAgent::InSubjectDomain(ScAddr const & element)
 // "Висячий" узел: нет исходящих связей, а входящие — только принадлежность классам/разделам
 bool KbElementCorrectnessAgent::IsDangling(ScAddr const & element)
 {
-  if (m_context.CreateIterator3(element, ScType::Unknown, ScType::Unknown)->Next())
-    return false;
+  auto const name = [this](ScAddr const & a) -> std::string {
+    std::string const idtf = m_context.GetElementSystemIdentifier(a);
+    return idtf.empty() ? ("#" + std::to_string(a.Hash())) : idtf;
+  };
+  // дуги, создаваемые самой верификацией
+  auto const isServiceArc = [this](ScAddr const & arc) {
+    return m_context.CheckConnector(ScKeynodes::rrel_1, arc, ScType::ConstPermPosArc)
+        || m_context.CheckConnector(ScKeynodes::rrel_2, arc, ScType::ConstPermPosArc)
+        || m_context.CheckConnector(Keynodes::rrel_missing_translation, arc, ScType::ConstPermPosArc)
+        || m_context.CheckConnector(Keynodes::rrel_convention_violation, arc, ScType::ConstPermPosArc);
+  };
+  // служебный источник: классификация или узел замечания/пробела/противоречия
+  auto const isServiceSource = [this](ScAddr const & src) {
+    ScType const t = m_context.GetElementType(src);
+    if (t.CanExtendTo(ScType::ConstNodeClass) || t.CanExtendTo(ScType::ConstNodeStructure)
+        || t.CanExtendTo(ScType::ConstNodeRole) || t.CanExtendTo(ScType::ConstNodeNonRole))
+      return true;
+    if (m_context.CheckConnector(Keynodes::concept_translation_gap, src, ScType::ConstPermPosArc)) return true;
+    if (m_context.CheckConnector(Keynodes::concept_contradiction, src, ScType::ConstPermPosArc)) return true;
+    return m_context.CreateIterator5(ScType::Unknown, ScType::ConstPermPosArc, src,
+        ScType::ConstPermPosArc, Keynodes::rrel_convention_violation)->Next();
+  };
+  // связка системного идентификатора
+  auto const isSysIdtf = [this](ScAddr const & arc) {
+    return m_context.CheckConnector(ScKeynodes::nrel_system_identifier, arc, ScType::ConstPermPosArc);
+  };
 
-  auto it = m_context.CreateIterator3(ScType::Unknown, ScType::Unknown, element);
-  while (it->Next())
+  // исходящие: всё содержательное, кроме служебных и системного idtf
+  auto out = m_context.CreateIterator3(element, ScType::Unknown, ScType::Unknown);
+  while (out->Next())
   {
-    ScType const connectorType = m_context.GetElementType(it->Get(1));
-
-    if (connectorType.CanExtendTo(ScType::ConstCommonArc))
-      return false; // отношение — содержательная связь
-
-    if (connectorType.CanExtendTo(ScType::ConstPermPosArc))
-    {
-      ScType const srcType = m_context.GetElementType(it->Get(0));
-      if (!srcType.CanExtendTo(ScType::ConstNodeClass) && !srcType.CanExtendTo(ScType::ConstNodeStructure))
-        return false;
-    }
-    else
-      return false;
+    ScAddr const arc = out->Get(1);
+    ScAddr const tgt = out->Get(2);
+    if (isServiceArc(arc) || isSysIdtf(arc)) continue;
+    if (m_context.GetElementType(arc).CanExtendTo(ScType::ConstPermPosArc)
+        && m_context.GetElementType(tgt).IsConnector() && isSysIdtf(tgt))
+      continue;  // членство в связке системного idtf
+    utils::AppendLog("logs/KbElementCorrectnessAgent.log",
+        "IsDangling " + name(element) + " = false (outgoing to " + name(tgt) + ")\n");
+    return false;
   }
+
+  // входящие: всё содержательное, кроме классификации и служебных
+  auto in = m_context.CreateIterator3(ScType::Unknown, ScType::Unknown, element);
+  while (in->Next())
+  {
+    ScAddr const arc = in->Get(1);
+    if (isServiceArc(arc)) continue;
+    if (m_context.GetElementType(arc).CanExtendTo(ScType::ConstPermPosArc) && isServiceSource(in->Get(0)))
+      continue;
+    utils::AppendLog("logs/KbElementCorrectnessAgent.log",
+        "IsDangling " + name(element) + " = false (incoming from " + name(in->Get(0)) + ")\n");
+    return false;
+  }
+
+  utils::AppendLog("logs/KbElementCorrectnessAgent.log", "IsDangling " + name(element) + " = true\n");
   return true;
 }
 
 // Пятиэлементная конструкция: элемент →(принадлежность)→ узел-нарушение, дуга помечена ролью.
+// Замечание об оформлении: узел-замечание remark.
+// Все дуги входят В remark (класс нарушения -> remark),
+// кроме дуги к проверяемому элементу (remark -> element).
 void KbElementCorrectnessAgent::ReportViolation(
-    ScAddr const & element, ScAddr const & violation, ScStructure & report)
+  ScAddr const & element, ScAddr const & violation, ScStructure & report)
 {
-  ScAddr const arc = m_context.GenerateConnector(ScType::ConstPermPosArc, element, violation);
-  ScAddr const roleArc = m_context.GenerateConnector(
-      ScType::ConstPermPosArc, Keynodes::rrel_convention_violation, arc);
-  report << element << arc << violation << Keynodes::rrel_convention_violation << roleArc;
+  ScAddr const remark = m_context.GenerateNode(ScType::ConstNode);
+
+  // remark -> проверяемый элемент: единственная исходящая дуга замечания
+  ScAddr const elementArc = m_context.GenerateConnector(ScType::ConstPermPosArc, remark, element);
+
+  // класс нарушения -> remark: входящая дуга, помечена ролью
+  ScAddr const typeArc = m_context.GenerateConnector(ScType::ConstPermPosArc, violation, remark);
+  ScAddr const typeRoleArc = m_context.GenerateConnector(
+    ScType::ConstPermPosArc, Keynodes::rrel_convention_violation, typeArc);
+
+  report << remark << elementArc << element
+         << typeArc << violation << Keynodes::rrel_convention_violation << typeRoleArc;
+
   m_logger.Debug("Violation for ", m_context.GetElementSystemIdentifier(element));
 }
 
@@ -112,9 +163,15 @@ ScResult KbElementCorrectnessAgent::DoProgram(ScAction & action)
   auto const & [element] = action.GetArguments<1>();
   if (!m_context.IsElement(element))
   return ScActionInitiatedAgent::DoProgram(action);   // просто OK, не завершаем общее действие
+  
+  bool dangling_check = IsDangling(element);
 
   ScStructure report = m_context.GenerateStructure();
   report << element;
+  
+  // Висячий узел
+  if (dangling_check)
+    ReportViolation(element, Keynodes::concept_dangling_element, report);
 
   // Основной идентификатор
   if (!HasLinkRelation(element, Keynodes::nrel_main_idtf))
@@ -123,10 +180,6 @@ ScResult KbElementCorrectnessAgent::DoProgram(ScAction & action)
   // Принадлежность предметной области
   if (!InSubjectDomain(element))
     ReportViolation(element, Keynodes::concept_missing_subject_domain, report);
-
-  // Висячий узел
-  if (IsDangling(element))
-    ReportViolation(element, Keynodes::concept_dangling_element, report);
 
   // Системный идентификатор: наличие и префикс 
   std::string const idtf = m_context.GetElementSystemIdentifier(element);

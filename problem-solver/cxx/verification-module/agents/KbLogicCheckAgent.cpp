@@ -85,34 +85,43 @@ bool KbLogicCheckAgent::ContradictionExists(ScAddr const & kind, ScAddr const & 
   while (it->Next())
   {
     ScAddr const c = it->Get(2);
-    if (!m_context.CreateIterator5(c, ScType::ConstPermPosArc, kind, ScType::ConstPermPosArc, Keynodes::rrel_contradiction_kind)->Next())
+    // вид -> c
+    if (!m_context.CreateIterator5(kind, ScType::ConstPermPosArc, c,
+          ScType::ConstPermPosArc, Keynodes::rrel_contradiction_kind)->Next())
       continue;
-    if (!m_context.CreateIterator5(c, ScType::ConstPermPosArc, a, ScType::ConstPermPosArc, Keynodes::rrel_participant)->Next())
-      continue;
-    if (m_context.CreateIterator5(c, ScType::ConstPermPosArc, b, ScType::ConstPermPosArc, Keynodes::rrel_participant)->Next())
-      return true;
+    // исходящие дуги c — только участники; порядок не важен
+    bool hasA = false, hasB = false;
+    auto pIt = m_context.CreateIterator3(c, ScType::ConstPermPosArc, ScType::Unknown);
+    while (pIt->Next())
+    {
+      ScAddr const p = pIt->Get(2);
+      if (p == a) hasA = true;
+      if (p == b) hasB = true;
+    }
+    if (hasA && hasB) return true;
   }
   return false;
 }
 
-// Конструкции из спецификации: класс+узел (3), вид (5), участники (5 на каждого).
 void KbLogicCheckAgent::ReportContradiction(
-    ScAddr const & kind, std::vector<ScAddr> const & participants, ScStructure & report)
+  ScAddr const & kind, std::vector<ScAddr> const & participants, ScStructure & report)
 {
   ScAddr const c = m_context.GenerateNode(ScType::ConstNode);
-
   ScAddr const classArc = m_context.GenerateConnector(ScType::ConstPermPosArc, Keynodes::concept_contradiction, c);
-  report << Keynodes::concept_contradiction << classArc << c;
+  report << Keynodes::concept_contradiction << classArc << c;   // классификация — без изменений
 
-  ScAddr const kindArc = m_context.GenerateConnector(ScType::ConstPermPosArc, c, kind);
+  // вид противоречия -> c (входящая), роль rrel_contradiction_kind
+  ScAddr const kindArc = m_context.GenerateConnector(ScType::ConstPermPosArc, kind, c);
   ScAddr const kindRole = m_context.GenerateConnector(ScType::ConstPermPosArc, Keynodes::rrel_contradiction_kind, kindArc);
-  report << c << kindArc << kind << Keynodes::rrel_contradiction_kind << kindRole;
+  report << kindArc << kind << Keynodes::rrel_contradiction_kind << kindRole;
 
-  for (ScAddr const & p : participants)
+  // c -> 1': a, c -> 2': b (исходящие к проверяемым элементам)
+  for (size_t i = 0; i < participants.size(); ++i)
   {
-    ScAddr const pArc = m_context.GenerateConnector(ScType::ConstPermPosArc, c, p);
-    ScAddr const pRole = m_context.GenerateConnector(ScType::ConstPermPosArc, Keynodes::rrel_participant, pArc);
-    report << c << pArc << p << Keynodes::rrel_participant << pRole;
+    ScAddr const pArc = m_context.GenerateConnector(ScType::ConstPermPosArc, c, participants[i]);
+    ScAddr const role = (i == 0) ? ScAddr(ScKeynodes::rrel_1) : ScAddr(ScKeynodes::rrel_2);
+    ScAddr const pRole = m_context.GenerateConnector(ScType::ConstPermPosArc, role, pArc);
+    report << pArc << participants[i] << role << pRole;
   }
   m_logger.Debug("Contradiction reported for ", m_context.GetElementSystemIdentifier(c));
 }

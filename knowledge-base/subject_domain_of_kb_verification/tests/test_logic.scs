@@ -96,10 +96,7 @@ section_test_logic = [*
         [корректный пользователь]
         (* <- lang_ru;; *);
         [correct user]
-        (* <- lang_en;; *);
-    => nrel_test_relation:
-        concept_allowed_domain;
-    <- subject_domain_logic_test;;
+        (* <- lang_en;; *);;
 *];;
 
 section_test_logic

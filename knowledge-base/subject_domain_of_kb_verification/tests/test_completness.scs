@@ -45,12 +45,12 @@ section_test_completeness = [*
         (* <- lang_ru;; *);
     <- subject_domain_completeness_test;;
     
-    concept_literal_translation
+    concept_language_mismatch_test
     <- sc_node_class;
     => nrel_main_idtf:
-        [дословный перевод]
+        [русский текст, помеченный как английский]
         (* <- lang_ru;; *);
-        [дословный перевод]
+        [русский текст, помеченный как английский]
         (* <- lang_en;; *);
     <- subject_domain_completeness_test;;
     

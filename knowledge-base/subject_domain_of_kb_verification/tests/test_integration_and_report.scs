@@ -16,11 +16,10 @@ section_test_integration = [*
         (* <- lang_en;; *);
     -> rrel_maximum_studied_object_class:
         concept_valid;
-        concept_no_idtf;
+        concept_no_idtf_in_russian;
         concept_duplicate_1;
         concept_duplicate_2;
-        concept_missing_translation;
-        dangling_element;;
+        concept_missing_translation;;
     
     concept_valid
     <- sc_node_class;
@@ -31,8 +30,11 @@ section_test_integration = [*
         (* <- lang_en;; *);
     <- subject_domain_integration_test;;
     
-    concept_no_idtf
+    concept_no_idtf_in_russian
     <- sc_node_class;
+    => nrel_main_idtf:
+        [понятие без русского идентификатора]
+        (* <- lang_en;; *);
     <- subject_domain_integration_test;;
     
     concept_duplicate_1
@@ -56,40 +58,12 @@ section_test_integration = [*
         (* <- lang_ru;; *);
     <- subject_domain_integration_test;;
     
-    dangling_element
-    <- sc_node_class;
-    <- subject_domain_integration_test;;
-    
     wrong_prefix_element
     <- sc_node_class;
     => nrel_main_idtf:
-        [неверный префикс]
+        [неверный префикс у элемента]
         (* <- lang_ru;; *);
     <- subject_domain_integration_test;;
-    
-    nrel_integration_relation
-    <- sc_node_non_role_relation;
-    => nrel_main_idtf:
-        [интеграционное отношение*]
-        (* <- lang_ru;; *);
-    => nrel_domain:
-        concept_allowed_domain;;
-    
-    concept_allowed_domain
-    <- sc_node_class;
-    => nrel_main_idtf:
-        [допустимая область]
-        (* <- lang_ru;; *);
-    <- subject_domain_integration_test;;
-    
-    concept_violating_domain
-    <- sc_node_class;
-    => nrel_main_idtf:
-        [нарушающая область]
-        (* <- lang_ru;; *);
-    <- subject_domain_integration_test;
-    => nrel_integration_relation:
-    	concept_violating_domain;;
 *];;
 
 section_test_integration

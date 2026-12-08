@@ -80,39 +80,34 @@ ScAddr KbCompletenessAgent::GetLinkLanguage(ScAddr const & link, std::vector<ScA
   return HasCyrillic(content) ? ScAddr(Keynodes::lang_ru) : ScAddr(Keynodes::lang_en);
 }
 
-// Конструкции из спецификации:
-//  элемент -> пробел (роль «пробел'»), элемент -> язык (роль «язык пробела'»),
-//  пробел -> тип (роль «тип пробела'» — маленькое расширение, нужно отчётному агенту),
-//  пробел ∈ «пробел перевода» (на этот класс потом сможет реагировать translation_fill).
 void KbCompletenessAgent::ReportGap(
-    ScAddr const & element, ScAddr const & gapType, ScAddr const & lang, ScStructure & report)
+  ScAddr const & element, ScAddr const & gapType, ScAddr const & lang, ScStructure & report)
 {
   ScAddr const gap = m_context.GenerateNode(ScType::ConstNode);
 
-  ScAddr const gapArc = m_context.GenerateConnector(ScType::ConstPermPosArc, element, gap);
-  ScAddr const gapRoleArc = m_context.GenerateConnector(
-    ScType::ConstPermPosArc, Keynodes::rrel_missing_translation, gapArc);
-report << element << gapArc << gap << Keynodes::rrel_missing_translation << gapRoleArc;
+  // gap -> элемент (исходящая к проверяемому элементу)
+  ScAddr const gapArc = m_context.GenerateConnector(ScType::ConstPermPosArc, gap, element);
+  ScAddr const gapRoleArc = m_context.GenerateConnector(ScType::ConstPermPosArc, Keynodes::rrel_missing_translation, gapArc);
+  report << gap << gapArc << element << Keynodes::rrel_missing_translation << gapRoleArc;
 
+  // язык -> gap (входящая)
   if (lang.IsValid())
   {
-    ScAddr const gapLangArc = m_context.GenerateConnector(ScType::ConstPermPosArc, gap, lang);
-ScAddr const gapLangRoleArc =
-    m_context.GenerateConnector(ScType::ConstPermPosArc, Keynodes::rrel_gap_language, gapLangArc);
-    report << gap << gapLangArc << lang << Keynodes::rrel_gap_language << gapLangRoleArc;
+    ScAddr const gapLangArc = m_context.GenerateConnector(ScType::ConstPermPosArc, lang, gap);
+    ScAddr const gapLangRoleArc = m_context.GenerateConnector(ScType::ConstPermPosArc, Keynodes::rrel_gap_language, gapLangArc);
+    report << gapLangArc << lang << Keynodes::rrel_gap_language << gapLangRoleArc;
   }
 
-  ScAddr const typeArc = m_context.GenerateConnector(ScType::ConstPermPosArc, gap, gapType);
+  // тип пробела -> gap (входящая)
+  ScAddr const typeArc = m_context.GenerateConnector(ScType::ConstPermPosArc, gapType, gap);
   ScAddr const typeRoleArc = m_context.GenerateConnector(ScType::ConstPermPosArc, Keynodes::rrel_gap_type, typeArc);
-  report << gap << typeArc << gapType << Keynodes::rrel_gap_type << typeRoleArc;
+  report << typeArc << gapType << Keynodes::rrel_gap_type << typeRoleArc;
 
-  ScAddr const classArc =
-      m_context.GenerateConnector(ScType::ConstPermPosArc, Keynodes::concept_translation_gap, gap);
+  // классификация — без изменений
+  ScAddr const classArc = m_context.GenerateConnector(ScType::ConstPermPosArc, Keynodes::concept_translation_gap, gap);
   report << Keynodes::concept_translation_gap << classArc << gap;
 
   m_logger.Debug("Gap for ", m_context.GetElementSystemIdentifier(element));
-  utils::AppendLog("logs/KbCompletenessAgent_full.log",
-    "Gap for " + m_context.GetElementSystemIdentifier(element));
 }
 
 // Метка есть, но содержимое ей противоречит
@@ -176,12 +171,6 @@ void KbCompletenessAgent::CheckIdtfCompleteness(
   for (ScAddr const & req : langs)
     if (!present.count(req))
       ReportGap(element, Keynodes::concept_missing_idtf_in_language, req, report);
-
-  // «перевод» дословно совпадает с оригиналом
-  for (size_t i = 0; i < idtfs.size(); ++i)
-    for (size_t j = i + 1; j < idtfs.size(); ++j)
-      if (idtfs[i].lang != idtfs[j].lang && idtfs[i].content == idtfs[j].content)
-        ReportGap(element, Keynodes::concept_untranslated, idtfs[j].lang, report);
 }
 
 // 2) определение/пояснение: если есть хотя бы на одном языке — должны быть на всех.
@@ -252,17 +241,11 @@ ScResult KbCompletenessAgent::DoProgram(ScAction & action)
       || m_context.CheckConnector(Keynodes::sc_node_role_relation, element, ScType::ConstPermPosArc)
       || m_context.CheckConnector(Keynodes::sc_node_non_role_relation, element, ScType::ConstPermPosArc);
 
-  m_logger.Debug("completeness: element=", m_context.GetElementSystemIdentifier(element),
-                 " isConcept=", isConcept, " isRelation=", isRelation);
   utils::AppendLog("logs/KbCompletenessAgent_full.log",
     "completeness: element=" + m_context.GetElementSystemIdentifier(element)
 + " isConcept=" + (isConcept ? "true" : "false")
 + " isRelation=" + (isRelation ? "true" : "false")
-);
-
-  if (!isConcept && !isRelation)
-    return ScActionInitiatedAgent::DoProgram(action);
-        
+);      
 
   m_logger.Debug("completeness: element=", m_context.GetElementSystemIdentifier(element),
                  " isConcept=", isConcept, " isRelation=", isRelation);
